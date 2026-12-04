@@ -3968,8 +3968,12 @@ function openExportModal() {
 
   const clientOpts = `<option value="all">Todos os clientes</option>` +
     clients.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
-  const statusOpts = `<option value="all">Todos os status</option>` +
-    statuses.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+  const statusChecks = statuses.map(s => `
+    <label style="display:flex;align-items:center;gap:8px;padding:5px 4px;font-size:12px;cursor:pointer">
+      <input type="checkbox" class="expStatusChk" value="${s.id}" onchange="syncExportStatusAll()" style="width:15px;height:15px;accent-color:var(--text);cursor:pointer">
+      <span class="dot" style="width:8px;height:8px;border-radius:50%;background:${s.color};flex-shrink:0"></span>
+      ${s.name}
+    </label>`).join('');
 
   document.getElementById('exportBody').innerHTML = `
     <div class="form-group">
@@ -3991,7 +3995,12 @@ function openExportModal() {
     </div>
     <div class="form-group">
       <label class="form-label">Status</label>
-      <select class="form-select" id="expStatus">${statusOpts}</select>
+      <label style="display:flex;align-items:center;gap:8px;padding:6px 4px;font-size:12px;font-weight:600;cursor:pointer;border-bottom:1px solid var(--border)">
+        <input type="checkbox" id="expStatusAll" checked onchange="toggleExportStatusAll(this.checked)" style="width:15px;height:15px;accent-color:var(--text);cursor:pointer">
+        Todos os status
+      </label>
+      <div style="max-height:220px;overflow-y:auto;padding-top:4px">${statusChecks}</div>
+      <span style="font-size:10px;color:var(--muted);display:block;margin-top:6px">Marque um ou mais status. Sem nenhum marcado, todos entram no relatório.</span>
     </div>
     <div class="form-actions">
       <button class="btn btn-ghost" onclick="closeModal('exportModal')">Cancelar</button>
@@ -4004,11 +4013,22 @@ function openExportModal() {
   openModal('exportModal');
 }
 
+function toggleExportStatusAll(checked) {
+  if (checked) document.querySelectorAll('.expStatusChk').forEach(c => c.checked = false);
+  else syncExportStatusAll();
+}
+
+function syncExportStatusAll() {
+  const anyChecked = [...document.querySelectorAll('.expStatusChk')].some(c => c.checked);
+  document.getElementById('expStatusAll').checked = !anyChecked;
+}
+
 function exportPDF() {
   const dateFrom = document.getElementById('expDateFrom')?.value || '';
   const dateTo   = document.getElementById('expDateTo')?.value   || '';
   const clientId = document.getElementById('expClient')?.value   || 'all';
-  const statusId = document.getElementById('expStatus')?.value   || 'all';
+  const statusIds = [...document.querySelectorAll('.expStatusChk:checked')].map(c => c.value);
+  const allStatuses = statusIds.length === 0;
 
   closeModal('exportModal');
 
@@ -4016,13 +4036,13 @@ function exportPDF() {
     if (dateFrom && d.date < dateFrom) return false;
     if (dateTo   && d.date > dateTo)   return false;
     if (clientId !== 'all' && d.clientId !== clientId) return false;
-    if (statusId !== 'all' && d.statusId !== statusId) return false;
+    if (!allStatuses && !statusIds.includes(d.statusId)) return false;
     return true;
   }).sort((a, b) => a.date.localeCompare(b.date));
 
   const range      = dateFrom && dateTo ? `${fmtDateFull(dateFrom)} a ${fmtDateFull(dateTo)}` : 'Período selecionado';
   const clientName = clientId !== 'all' ? getClient(clientId).name : null;
-  const statusName = statusId !== 'all' ? getStatus(statusId).name : null;
+  const statusNames = allStatuses ? null : statusIds.map(id => getStatus(id).name).join(', ');
 
   const cnt = {};
   statuses.forEach(s => cnt[s.id] = 0);
@@ -4081,6 +4101,9 @@ td{padding:7px 10px;border-bottom:1px solid #e8e4dc;vertical-align:middle;color:
 .badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:100px;font-size:10px;font-weight:600}
 .dot{width:6px;height:6px;border-radius:50%;display:inline-block}
 .footer-bar{background:#081542;height:28px;border-radius:14px 14px 0 0}
+.report-notice-wrap{margin-top:auto;padding-top:28px;break-inside:avoid;page-break-inside:avoid}
+.report-notice{padding-top:10px;font-size:10px;line-height:1.6;color:#081542;font-style:italic;border-top:1px solid #95875f}
+.report-notice strong{font-weight:700}
 .print-btn{padding:7px 18px;border-radius:100px;border:none;background:#081542;color:#fff;font-family:'Poppins',sans-serif;font-size:11px;font-weight:500;cursor:pointer;letter-spacing:0.5px}
 @media print{.no-print{display:none}}
 </style></head><body>
@@ -4101,6 +4124,7 @@ td{padding:7px 10px;border-bottom:1px solid #e8e4dc;vertical-align:middle;color:
   <div class="report-info">
     <div class="report-title">Relatório semanal de demandas</div>
     <div class="report-cliente">Cliente: ${clientName || 'Todos'}</div>
+    ${statusNames ? `<div class="report-cliente">Status: ${statusNames}</div>` : ''}
   </div>
   <div class="divider-gold"></div>
 
@@ -4123,6 +4147,10 @@ td{padding:7px 10px;border-bottom:1px solid #e8e4dc;vertical-align:middle;color:
   <td>${fmtDateFull(d.date)}</td>${showClient?`<td><strong>${cl.name}</strong></td>`:''}
   <td>${d.desc}</td><td style="color:#95875f">${fmt?fmt.name:'—'}</td>
   <td><span class="badge" style="background:${st.color}22;color:${st.color}"><span class="dot" style="background:${st.color}"></span>${st.name}</span></td></tr>`}).join('')}</tbody></table>
+
+  <div class="report-notice-wrap"><div class="report-notice">
+    <strong>Importante:</strong> Este relatório serve apenas para acompanhamento. Ele não substitui o Trello, nosso canal oficial de entregas, nem altera prazos de entrega: Aprovações de conteúdos ocorrem do dia 20 ao 25, e gravações de reels ocorrem do dia 11 ao 30, sempre no mês anterior ao de execução da pauta.
+  </div></div>
 </div>
 </body></html>`;
 
