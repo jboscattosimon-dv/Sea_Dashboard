@@ -26,8 +26,11 @@ function montarMensagemAtraso(clienteNome, pagamento) {
 }
 
 // Roda 1x ao dia (agendada em server.js). Verifica pagamentos ainda "pendente"
-// cujo vencimento já passou, manda o aviso por WhatsApp e marca como "atrasado"
+// cujo vencimento já passou, marca como "atrasado" e manda o aviso por WhatsApp
 // — assim, uma vez processado, não entra de novo nessa varredura.
+// A marcação acontece ANTES do envio e só vale se o pagamento ainda estiver
+// "pendente": se houver mais de um servidor rodando o job ao mesmo tempo,
+// só um deles consegue marcar e, portanto, só um envia a mensagem.
 async function verificarPagamentosAtrasados() {
   const hoje = new Date();
   hoje.setHours(0, 0, 0, 0);
@@ -49,13 +52,24 @@ async function verificarPagamentosAtrasados() {
     const vencimento = calcularVencimento(pag.competencia, fin?.dia_vencimento);
     if (vencimento >= hoje) continue; // ainda não venceu
 
+    const { data: marcado, error: errMarcar } = await supabase
+      .from('clientes_pagamentos')
+      .update({ status: 'atrasado' })
+      .eq('id', pag.id)
+      .eq('status', 'pendente')
+      .select('id');
+    if (errMarcar) { console.error(`[cobranca] erro ao marcar pagamento ${pag.id} como atrasado:`, errMarcar.message); continue; }
+    if (!marcado || marcado.length === 0) continue; // outro servidor já processou este pagamento
+
     const cliente = pag.clientes;
     const mensagem = montarMensagemAtraso(cliente?.nome, pag);
     const enviado = cliente?.telefone ? await whatsapp.enviarWhatsApp(cliente.telefone, mensagem) : false;
 
-    const updates = { status: 'atrasado' };
-    if (enviado) updates.aviso_atraso_enviado_em = new Date().toISOString();
-    await supabase.from('clientes_pagamentos').update(updates).eq('id', pag.id);
+    if (enviado) {
+      await supabase.from('clientes_pagamentos')
+        .update({ aviso_atraso_enviado_em: new Date().toISOString() })
+        .eq('id', pag.id);
+    }
 
     console.log(enviado
       ? `[cobranca] aviso de atraso enviado — cliente: ${cliente?.nome}, pagamento: ${pag.id}`
