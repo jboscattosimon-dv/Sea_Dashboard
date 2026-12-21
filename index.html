@@ -1872,11 +1872,11 @@ tbody tr[onclick]:hover { background: #F7F4EE; }
 
   <!-- ── ONBOARDING: VISÃO GERAL ── -->
   <div class="page" id="page-portal">
-    <iframe id="portalFrame" title="Portal do Cliente" style="display:block;width:100%;height:calc(100vh - var(--header-h) - 56px);border:0;border-radius:var(--r);background:#0a1428"></iframe>
+    <iframe id="portalFrame" title="Portal do Cliente" style="display:block;width:1px;min-width:100%;height:calc(100vh - var(--header-h) - 56px);border:0;border-radius:var(--r);background:#0a1428"></iframe>
   </div>
 
   <div class="page" id="page-portal_colab">
-    <iframe id="portalColabFrame" title="Portal do Colaborador" style="display:block;width:100%;height:calc(100vh - var(--header-h) - 56px);border:0;border-radius:var(--r);background:#0a1428"></iframe>
+    <iframe id="portalColabFrame" title="Portal do Colaborador" style="display:block;width:1px;min-width:100%;height:calc(100vh - var(--header-h) - 56px);border:0;border-radius:var(--r);background:#0a1428"></iframe>
   </div>
 
   <div class="page" id="page-onboarding">
@@ -2339,6 +2339,11 @@ document.addEventListener('click', e => {
 });
 
 function goTo(page, _semHistorico) {
+  // No celular, os portais abrem na tela inteira (dentro da dashboard ficam espremidos e o iPhone corta as laterais)
+  if ((page === 'portal' || page === 'portal_colab') && window.matchMedia('(max-width: 900px)').matches && canView(page)) {
+    location.href = page === 'portal' ? '/portal-novo' : '/portal-colaborador';
+    return;
+  }
   if (page !== 'dashboard' && !canView(page)) { toast('Sem permissão para acessar esta página.'); return; }
   currentPage = page;
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
