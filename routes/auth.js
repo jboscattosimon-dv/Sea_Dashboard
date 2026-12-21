@@ -16,10 +16,10 @@ router.post('/login', async (req, res) => {
     .single();
 
   if (error) console.error('[Supabase erro]', error);
-  if (error || !data) return res.status(401).json({ erro: 'Usuário não encontrado' });
+  if (error || !data) return res.status(401).json({ erro: 'E-mail ou senha incorretos' });
 
   const senhaOk = await bcrypt.compare(senha, data.senha_hash);
-  if (!senhaOk) return res.status(401).json({ erro: 'Senha incorreta' });
+  if (!senhaOk) return res.status(401).json({ erro: 'E-mail ou senha incorretos' });
 
   const token = jwt.sign(
     { id: data.id, nome: data.nome, papel: data.papel },

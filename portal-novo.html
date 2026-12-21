@@ -293,7 +293,9 @@ const pend=()=>S.cl.some(c=>JSON.stringify(c,strip)!==c._j&&(ME?.equipe||c._v));
 async function refresh(){if(!ME||busy||pend()||$('#dg').open||$('#nd').open||document.hidden)return;const r=await api('GET',ME.equipe?'/api/portal-novo/equipe':'/api/portal-novo/cliente');if(!r.ok||busy||pend()||$('#dg').open||$('#nd').open)return;let m=0;
  (ME.equipe?r.body.clientes:[r.body.cliente]).forEach(x=>{const c=S.cl.find(k=>k._id===x.id);if(c&&x.versao!==c._v){adopt(c,x);m=1}else if(!c&&ME.equipe){S.cl.push(mkc(x));m=1}});
  if(ME.equipe&&r.body.global.versao!==ME.gv){ME.gv=r.body.global.versao;S.vid=r.body.global.dados.vid||'';S.agl=r.body.global.dados.agl||'';G0=gj();m=1}if(m)render()}
-function sair(){localStorage.removeItem(ME?.equipe?'sea_token':'portal_token');location.reload()}
+function sair(){const eq=ME?.equipe;localStorage.removeItem(eq?'sea_token':'portal_token');irEntrada(eq)}
+// A entrada (e-mail e senha) agora é uma só, na página inicial; o formulário #login daqui ficou inativo
+function irEntrada(eq){(window.top||window).location.href=eq||new URLSearchParams(location.search).has('embed')?'/':'/?entrar=cliente'}
 
 const C=()=>{const c=S.cl[S.c];const k=({perfil:'pf',trafego:'tf'})[S.tab];return k&&c[k]?Object.assign(Object.create(c),{ls:c[k].ls,cs:c[k].cs}):c},eq=()=>S.role==='equipe',at=(c,l)=>c.cs.filter(x=>x.l===l&&(eq()||!x.rasc)),on=s=>S.day>=s.i&&S.day<=s.f,now=()=>{const d=new Date();return dm(S.day)+' '+z(d.getHours())+':'+z(d.getMinutes())},val=i=>esc(D[i]||''),pl=(n,a,b)=>n+' '+(n===1?a:b);
 const card=id=>C().cs.find(c=>c.id===id),log=(c,x)=>c.hi.push(x+' em '+dm(S.day));
@@ -551,7 +553,7 @@ const mostra=k=>{$('#carr').hidden=k!=='carr';$('#login').hidden=k!=='login';$('
 const aviso0=x=>{$('#carr').innerHTML=`<div class="p st"><h2>Portal do cliente SEA</h2><p>${x}</p><button class="b o" data-a="sair" style="justify-self:center">Sair</button></div>`;mostra('carr')};
 $('#lf').addEventListener('submit',async e=>{e.preventDefault();e.stopPropagation();const er=$('#lerr');er.hidden=true;const r=await api('POST','/api/portal/auth/login',{email:$('#le').value,senha:$('#ls').value},'cliente');if(!r.ok){er.textContent=r.body.erro||'Não foi possível entrar';er.hidden=false;return}localStorage.setItem('portal_token',r.body.token);boot()},true);
 async function boot(){mostra('carr');const q=new URLSearchParams(location.search),st=tok('equipe'),pt=tok('cliente');
- const modo=q.has('cliente')?(pt?'cliente':null):st?'equipe':pt?'cliente':null;if(!modo)return mostra('login');
+ const modo=q.has('cliente')?(pt?'cliente':null):st?'equipe':pt?'cliente':null;if(!modo)return irEntrada();
  const r=await api('GET',modo==='equipe'?'/api/portal-novo/equipe':'/api/portal-novo/cliente',null,modo);
  if(r.status===401||r.status===403){localStorage.removeItem(modo==='equipe'?'sea_token':'portal_token');return boot()}
  if(!r.ok)return aviso0(esc(r.body.erro||'Não foi possível carregar o portal.')+' Tente de novo em instantes.');
