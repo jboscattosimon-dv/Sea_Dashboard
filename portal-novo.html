@@ -24,6 +24,14 @@ h1,h2,h3,p{margin:0}h2{font-size:24px;font-weight:600;line-height:1.2}h3{font-si
 .lab{font-weight:600;font-size:14px;display:block;margin-bottom:6px}
 main{padding-block:16px 70px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style><style>
+/* modo embutido na dashboard (?embed=1): o menu lateral vira uma barra de abas no topo */
+html.embed .app{display:block!important}
+html.embed #side{position:sticky!important;top:0;left:auto;bottom:auto;transform:none!important;width:auto!important;height:auto!important;max-height:none;flex-direction:row!important;align-items:center!important;padding:8px 12px!important;border-right:0!important;border-bottom:1px solid var(--line)!important;overflow-x:auto!important;overflow-y:hidden!important;z-index:5;background:#070f1f}
+html.embed #side .lg,html.embed #side .sup,html.embed #side a.wa,html.embed .mb,html.embed #sbk{display:none!important}
+html.embed #side nav{flex-direction:row!important;gap:4px!important;flex-wrap:nowrap}
+html.embed #side nav button{white-space:nowrap;min-height:38px!important;padding:6px 12px!important;font-size:13px!important}
+html.embed #side nav [aria-current=page]::before{left:10px!important;right:10px;top:auto!important;bottom:2px!important;width:auto!important;height:2px}
 </style></head><body>
 <style>
 #demo{background:#dfe2e8;color:#081542;font-size:14px}#demo .w{display:flex;gap:6px 18px;align-items:center;padding-block:6px}
@@ -193,7 +201,8 @@ dialog{width:min(900px,calc(100vw - 24px))}#nd{width:min(560px,100vw)}.dh{paddin
 .p{padding:16px}.hero h1{font-size:28px}.hero p{margin-top:6px}.tl{padding:12px 16px}.tl .r{padding-block:5px}.tl .r span{font-size:13px}.tl .r small{font-size:12px}.tk{height:20px}.big{font-size:28px}.sw{min-height:38px}.nt button{width:34px;height:34px}main .two,main .tl,main .ts{max-width:1000px}}
 </style>
 <dialog id="dg" aria-labelledby="dgt"></dialog><dialog id="nd" aria-labelledby="ndt"></dialog><div id="to" popover="manual" role="status"></div>
-<script>{
+<script>if(new URLSearchParams(location.search).has('embed'))document.documentElement.classList.add('embed');
+</script><script>{
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const MS='janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro'.split(' ');
 const N=new Date(),M=N.getMonth(),LAST=new Date(N.getFullYear(),M+1,0).getDate(),z=n=>String(n).padStart(2,'0'),mes=k=>MS[(M+k+12)%12],dm=(d,k=0)=>z(d)+'/'+z((M+k+12)%12+1);
