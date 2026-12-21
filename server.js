@@ -23,6 +23,7 @@ const funcionariosRoutes = require('./routes/funcionarios');
 const portalAuthRoutes  = require('./routes/portal-auth');
 const portalRoutes      = require('./routes/portal');
 const portalAdminRoutes = require('./routes/portal-admin');
+const portalNovo        = require('./routes/portal-novo');
 
 const app = express();
 app.use(cors());
@@ -45,12 +46,15 @@ app.use('/api/briefing',   briefingRoutes);
 app.use('/api/financeiro', financeiroRoutes);
 app.use('/api/onboarding', onboardingRoutes);
 app.use('/api/funcionarios', funcionariosRoutes);
+app.use('/api/portal-novo/equipe',  portalNovo.equipe);
+app.use('/api/portal-novo/cliente', portalNovo.cliente);
 app.use('/api/portal/auth', portalAuthRoutes);
 app.use('/api/portal',      portalRoutes);
 app.use('/api/portal-admin', portalAdminRoutes);
 
 app.get('/briefing/:id', (req, res) => res.sendFile('briefing.html', { root: './' }));
 app.get('/portal', (req, res) => res.sendFile(path.join(__dirname, 'portal.html')));
+app.get('/portal-novo', (req, res) => res.sendFile(path.join(__dirname, 'portal-novo.html')));
 app.get('/redefinir-senha/:token', (req, res) => res.sendFile(path.join(__dirname, 'redefinir-senha.html')));
 
 // Erros do body-parser (ex.: arquivo/foto maior que o limite) chegam aqui como HTML puro,
