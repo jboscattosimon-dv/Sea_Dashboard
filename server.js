@@ -55,6 +55,7 @@ app.use('/api/portal-admin', portalAdminRoutes);
 app.get('/briefing/:id', (req, res) => res.sendFile('briefing.html', { root: './' }));
 app.get('/portal', (req, res) => res.sendFile(path.join(__dirname, 'portal.html')));
 app.get('/portal-novo', (req, res) => res.sendFile(path.join(__dirname, 'portal-novo.html')));
+app.get('/portal-colaborador', (req, res) => res.sendFile(path.join(__dirname, 'portal-colaborador.html')));
 app.get('/redefinir-senha/:token', (req, res) => res.sendFile(path.join(__dirname, 'redefinir-senha.html')));
 
 // Erros do body-parser (ex.: arquivo/foto maior que o limite) chegam aqui como HTML puro,

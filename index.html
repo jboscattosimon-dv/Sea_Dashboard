@@ -1341,6 +1341,12 @@ tbody tr[onclick]:hover { background: #F7F4EE; }
       Portal do Cliente
     </div>
 
+    <!-- Portal do Colaborador (SEA School da equipe e financeiro de cada colaboradora) -->
+    <div class="nav-item" data-page="portal_colab" onclick="goTo('portal_colab')" id="navPortalColab">
+      <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.3 3.6-5 7-5s6.2 1.7 7 5"/></svg>
+      Portal do Colaborador
+    </div>
+
     <!-- Auditoria -->
     <div class="sidebar-section">Auditoria</div>
     <div class="nav-item" data-page="history" onclick="goTo('history')" id="navHistory">
@@ -1869,6 +1875,10 @@ tbody tr[onclick]:hover { background: #F7F4EE; }
     <iframe id="portalFrame" title="Portal do Cliente" style="display:block;width:100%;height:calc(100vh - var(--header-h) - 56px);border:0;border-radius:var(--r);background:#0a1428"></iframe>
   </div>
 
+  <div class="page" id="page-portal_colab">
+    <iframe id="portalColabFrame" title="Portal do Colaborador" style="display:block;width:100%;height:calc(100vh - var(--header-h) - 56px);border:0;border-radius:var(--r);background:#0a1428"></iframe>
+  </div>
+
   <div class="page" id="page-onboarding">
     <div class="page-header">
       <div>
@@ -2352,7 +2362,7 @@ function goTo(page, _semHistorico) {
     clients:'Clientes', statuses:'Status', formats:'Formatos', users:'Usuários', funcionarios:'Funcionárias', pagamentos:'Pagamentos', history:'Histórico',
     crm_leads:'Leads', crm_funil:'Funil de Vendas', crm_atividades:'Atividades', crm_relatorios:'Relatórios CRM',
     crm_etapas:'Etapas do Funil', sdr:'SDR', sdr_topicos:'Tópicos SDR', calendario:'Calendário Editorial',
-    onboarding:'Onboarding', onboarding_modelos:'Modelos de Onboarding', portal:'Portal do Cliente'
+    onboarding:'Onboarding', onboarding_modelos:'Modelos de Onboarding', portal:'Portal do Cliente', portal_colab:'Portal do Colaborador'
   };
   document.getElementById('headerTitle').textContent = titles[page] || page;
   buildHeaderActions(page);
@@ -2380,6 +2390,7 @@ function goTo(page, _semHistorico) {
   if (page === 'onboarding')           renderOnboardingVisaoGeral();
   if (page === 'onboarding_modelos')   renderOnboardingModelos();
   if (page === 'portal') { const f = document.getElementById('portalFrame'); if (!f.src) f.src = '/portal-novo?embed=1'; }
+  if (page === 'portal_colab') { const f = document.getElementById('portalColabFrame'); if (!f.src) f.src = '/portal-colaborador?embed=1'; }
 
   if (!_semHistorico) atualizarURL({ page });
 }
@@ -3554,6 +3565,7 @@ function openPermissoes(userId) {
         { key: 'calendario',  label: 'Calendário Editorial' },
         { key: 'onboarding',  label: 'Onboarding' },
         { key: 'portal',      label: 'Portal do Cliente' },
+        { key: 'portal_colab', label: 'Portal do Colaborador' },
       ]
     },
     {
@@ -3647,7 +3659,7 @@ function onPermEditarChange(page, el) {
 }
 
 async function savePermissoes(userId) {
-  const pages = ['dashboard','demands','internal','pagamentos','clients','financeiro','statuses','formats','users','funcionarios','funcionarios_financeiro','crm_leads','crm_funil','crm_atividades','crm_relatorios','crm_etapas','sdr','sdr_topicos','calendario','portal','onboarding','onboarding_modelos'];
+  const pages = ['dashboard','demands','internal','pagamentos','clients','financeiro','statuses','formats','users','funcionarios','funcionarios_financeiro','crm_leads','crm_funil','crm_atividades','crm_relatorios','crm_etapas','sdr','sdr_topicos','calendario','portal','portal_colab','onboarding','onboarding_modelos'];
   const permissoes = {};
   pages.forEach(page => {
     const visualizar = document.getElementById(`perm_${page}_visualizar`)?.checked ?? true;
@@ -3710,6 +3722,8 @@ function applyPermissions() {
   if (onbNav) onbNav.style.display = canView('onboarding') ? '' : 'none';
   const portalNav = document.getElementById('navPortalCliente');
   if (portalNav) portalNav.style.display = canView('portal') ? '' : 'none';
+  const colabNav = document.getElementById('navPortalColab');
+  if (colabNav) colabNav.style.display = canView('portal_colab') ? '' : 'none';
 
   // CRM pages
   const crmPages = ['crm_leads','crm_funil','crm_atividades','crm_relatorios'];
@@ -8499,9 +8513,9 @@ footer b, footer strong, footer a { color:var(--sea-sand) !important; }
 #loginScreen a[onclick*="EsqueciSenha"] { color:var(--sea-ink) !important; }
 #loginScreen a[href="/portal-novo"] { border-radius:24px !important; border-color:#c6cbd6 !important; color:var(--sea-ink) !important; }
 
-body:has(#page-portal.active) main { max-width:none !important; padding:16px 16px 20px !important; }
-body:has(#page-portal.active) footer { display:none; }
-@media (min-width:1100px) { body:has(#page-portal.active) main { margin-left:var(--sidebar-w) !important; } }
+body:has(#page-portal.active, #page-portal_colab.active) main { max-width:none !important; padding:16px 16px 20px !important; }
+body:has(#page-portal.active, #page-portal_colab.active) footer { display:none; }
+@media (min-width:1100px) { body:has(#page-portal.active, #page-portal_colab.active) main { margin-left:var(--sidebar-w) !important; } }
 
 /* no computador, o menu fica sempre aberto, como no portal */
 @media (min-width:1100px) {
