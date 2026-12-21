@@ -6371,10 +6371,12 @@ async function sdrDeleteAnexo(id, conteudoId) {
 //  ALERTAS DE PRAZO
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 let alertDaysConfig = parseInt(localStorage.getItem('sea_alertDaysConfig') || '1');
+// função (e não a variável) porque o alerta roda antes desta linha ao abrir a página já logado
+function alertDias() { return parseInt(localStorage.getItem('sea_alertDaysConfig') || '1') || 1; }
 
 function getOverdueDemands() {
   const today = new Date().toISOString().slice(0, 10);
-  const from  = new Date(); from.setDate(from.getDate() - alertDaysConfig);
+  const from  = new Date(); from.setDate(from.getDate() - alertDias());
   const fromStr = from.toISOString().slice(0, 10);
   return demands.filter(d => !d.postado && d.date && d.date >= fromStr && d.date < today)
     .sort((a, b) => a.date.localeCompare(b.date));
@@ -6408,7 +6410,7 @@ function toggleAlertDropdown() {
   drop.style.top   = (rect.bottom + 6) + 'px';
   drop.style.right = (window.innerWidth - rect.right) + 'px';
 
-  const label = alertDaysConfig === 1 ? 'de ontem' : `dos últimos ${alertDaysConfig} dias`;
+  const label = alertDias() === 1 ? 'de ontem' : `dos últimos ${alertDias()} dias`;
 
   if (!alerts.length) {
     drop.innerHTML = `<div style="padding:14px 16px;font-size:13px;color:var(--muted);text-align:center">Nenhuma demanda atrasada ${label}.</div>`;
@@ -6447,7 +6449,7 @@ function showAlertToast() {
 
 function renderConfigSection() {
   const sel = document.getElementById('configAlertDays');
-  if (sel) sel.value = String(alertDaysConfig);
+  if (sel) sel.value = String(alertDias());
 }
 
 function saveConfigAlertDays(val) {
