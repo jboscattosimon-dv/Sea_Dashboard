@@ -8385,6 +8385,113 @@ function onbTplTarefaDragEnd(e) {
 }
 
 </script>
+<!-- ═══ TEMA SEA (mesmo visual do Portal do Cliente) ═══ -->
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style id="tema-sea">
+/* Fundo azul-marinho, menu escuro com a logo branca, cartões claros, dourado/areia só em detalhes.
+   Regra de contraste: fora dos cartões o texto é claro; dentro dos cartões, escuro. */
+:root, body, body.dark {
+  --sea-bg:#0a1428; --sea-side:#070f1f; --sea-line:#1f2d4a; --sea-on:#f3efe8; --sea-on2:#a3aec3;
+  --sea-ink:#081542; --sea-mut:#5a6479; --sea-sand:#dcb68e; --sea-gold:#b08a5f; --sea-panel:#0e1a31;
+  --bg:#f2f4f7; --surface:#fff; --surface2:#e9ebf0; --border:#d5d9e1; --text:#081542; --muted:#5a6479;
+  --accent:#081542; --primary:#081542; --sidebar-bg:var(--sea-side);
+  --r:14px; --shadow:0 2px 14px rgba(0,0,0,.25);
+}
+html, body { background:var(--sea-bg) !important; }
+/* a página roda em modo de compatibilidade: sem isto as tabelas não herdam a cor do cartão */
+table { color:inherit; font-size:inherit; }
+body { background:radial-gradient(900px 500px at 92% -10%,rgba(220,182,142,.13),transparent 60%) no-repeat,var(--sea-bg) !important; color:var(--sea-on); }
+body, body *:not(svg):not(path):not(i) { font-family:Montserrat,system-ui,sans-serif !important; }
+.page-title, .modal-title, h1, h2, h3 { font-family:Montserrat,system-ui,sans-serif !important; font-weight:600 !important; letter-spacing:-.01em; }
+:focus-visible { outline:3px solid var(--sea-sand); outline-offset:2px; }
+
+/* área da página (fora dos cartões): texto claro */
+main, footer, header, #loginScreen {
+  --bg:transparent; --text:var(--sea-on); --muted:var(--sea-on2); --border:var(--sea-line); --surface2:#16233f;
+  color:var(--sea-on);
+}
+/* cartões, tabelas, janelas e campos: fundo claro, texto escuro */
+.client-card, .stat-card, .table-wrap, .modal, .crm-stat-card, .funil-card, .funil-col, .lead-row, .ativ-row,
+.onb-client-card, .onb-kanban-col, .onb-stage-block, .onb-stat-card, .btn-ghost, .pill, .search-input, .week-nav button,
+.dash-card, .card, #alertDropdown, .sdr-panes, [style*="repeat(7,1fr)"], [style*="repeat(7, 1fr)"],
+[style*="background:var(--surface)"], [style*="background: var(--surface)"], [style*="background:var(--surface2)"], [style*="background: var(--surface2)"],
+[style*="background:#fff"], [style*="background: #fff"], [style*="background:white"], [style*="background: white"], [style*="background:#FFF"] {
+  --bg:#f2f4f7; --surface:#fff; --surface2:#e9ebf0; --border:#d5d9e1; --text:var(--sea-ink); --muted:var(--sea-mut);
+  color:var(--sea-ink);
+}
+.client-card, .stat-card, .table-wrap, .crm-stat-card, .onb-client-card, .onb-stat-card, .onb-stage-block, .modal { border-color:transparent !important; box-shadow:var(--shadow) !important; }
+.stat-card::before { background:var(--sea-sand) !important; }
+thead th { background:#e9ebf0 !important; color:var(--sea-mut) !important; }
+
+/* campos de formulário sempre brancos com texto escuro (classe .in do protótipo) */
+.form-input, .form-select, .form-textarea, .search-input, #loginScreen input,
+main input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), main select, main textarea {
+  background:#fff !important; color:var(--sea-ink) !important; border-color:#c6cbd6 !important; color-scheme:light;
+}
+.form-input:focus, .form-select:focus, .form-textarea:focus, .search-input:focus { border-color:var(--sea-gold) !important; box-shadow:0 0 0 3px rgba(220,182,142,.35) !important; }
+input::placeholder, textarea::placeholder { color:#7a8396 !important; }
+
+/* botões: na página, dourado; dentro dos cartões e janelas, azul-marinho */
+.btn { border-radius:24px !important; font-weight:600 !important; }
+.btn-primary { background:var(--sea-sand) !important; color:var(--sea-ink) !important; box-shadow:none !important; border:0 !important; }
+.btn-primary:hover { background:#e6c6a3 !important; }
+.modal .btn-primary, .table-wrap .btn-primary, .client-card .btn-primary, .onb-stage-block .btn-primary { background:var(--sea-ink) !important; color:#fff !important; }
+.btn-ghost { background:#fff !important; border-color:#c6cbd6 !important; color:var(--sea-ink) !important; }
+header .btn-ghost, main > .page .page-header .btn-ghost { background:transparent !important; border-color:#33456b !important; color:var(--sea-on) !important; }
+header .btn-ghost:hover, main > .page .page-header .btn-ghost:hover { border-color:var(--sea-sand) !important; color:var(--sea-sand) !important; }
+.pill { background:#fff !important; color:var(--sea-ink) !important; border-color:#c6cbd6 !important; }
+.pill.active { background:var(--sea-sand) !important; border-color:var(--sea-sand) !important; color:var(--sea-ink) !important; box-shadow:none !important; }
+.pill.active .dot { background:var(--sea-ink) !important; }
+.progress-track { background:#e9ebf0 !important; }
+
+/* cabeçalho escuro, com a logo branca */
+header { background:rgba(10,20,40,.92) !important; backdrop-filter:blur(8px); border-bottom:1px solid var(--sea-line) !important; }
+.header-logo, #loginScreen img { content:url(/logo-sea.png); }
+.header-title { color:var(--sea-on) !important; font-weight:600 !important; }
+.hamburger { background:var(--sea-panel) !important; border-color:var(--sea-line) !important; }
+.hamburger span { background:var(--sea-on) !important; }
+#alertBtn { background:var(--sea-panel) !important; border-color:var(--sea-line) !important; color:var(--sea-on) !important; }
+#darkToggle { display:none !important; }
+
+/* menu lateral do protótipo */
+.sidebar { background:var(--sea-side) !important; border-right:1px solid var(--sea-line); }
+.sidebar-logo { border-bottom:1px solid var(--sea-line) !important; display:flex; flex-direction:column; align-items:center; }
+.sidebar-logo img { content:url(/logo-sea.png); filter:none !important; width:128px !important; }
+.sidebar-logo::after { content:"Dashboard da equipe"; display:block; margin-top:9px; font-size:9px; letter-spacing:.17em; text-transform:uppercase; color:var(--sea-sand); font-weight:600; }
+.sidebar-section { color:var(--sea-sand) !important; opacity:.8 !important; letter-spacing:.17em !important; }
+.nav-item, .nav-group-header, .nav-sub-item { color:#c7cedb !important; border-radius:8px !important; position:relative; }
+.nav-item svg, .nav-group-header svg, .nav-sub-item svg { color:var(--sea-sand); opacity:1 !important; }
+.nav-item:hover, .nav-group-header:hover, .nav-sub-item:hover { background:#111c32 !important; color:#fff !important; }
+.nav-item.active, .nav-sub-item.active { background:#18243d !important; color:#fff !important; font-weight:600; }
+.nav-item.active::before, .nav-sub-item.active::before { content:""; position:absolute; left:-12px; top:8px; bottom:8px; width:3px; background:var(--sea-sand); border-radius:0 3px 3px 0; }
+.sidebar-footer { border-top:1px solid var(--sea-line) !important; }
+
+/* títulos e textos da página */
+.page-title { color:var(--sea-on) !important; font-size:26px !important; }
+.page-sub, .empty-state, .week-label, .form-label { color:var(--muted) !important; }
+.empty-state svg { opacity:.35; }
+footer { background:transparent !important; border-top:1px solid var(--sea-line) !important; }
+footer b, footer strong, footer a { color:var(--sea-sand) !important; }
+.modal-overlay { background:rgba(4,9,20,.6) !important; }
+.modal .form-label, .table-wrap .form-label { color:var(--sea-mut) !important; }
+
+/* login */
+#loginScreen { background:radial-gradient(900px 500px at 92% -10%,rgba(220,182,142,.13),transparent 60%) no-repeat,var(--sea-bg) !important; }
+#loginScreen img { width:180px !important; }
+#loginScreen label { color:var(--sea-on) !important; }
+#loginScreen button { background:var(--sea-sand) !important; color:var(--sea-ink) !important; border-radius:24px !important; }
+#loginScreen a, #loginScreen [onclick*="EsqueciSenha"] { color:var(--sea-sand) !important; background:none !important; }
+
+/* no computador, o menu fica sempre aberto, como no portal */
+@media (min-width:1100px) {
+  .sidebar { transform:none !important; }
+  .sidebar-overlay, .hamburger { display:none !important; }
+  header { left:var(--sidebar-w) !important; }
+  main, footer { margin-left:calc(var(--sidebar-w) + max(0px, (100vw - var(--sidebar-w) - 1200px) / 2)) !important; margin-right:auto !important; }
+  .header-logo { display:none !important; }
+}
+</style>
+
 </body>
 </html>
 
