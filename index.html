@@ -1529,12 +1529,8 @@ tbody tr[onclick]:hover { background: #F7F4EE; }
         </select>
       </div>
     </div>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>Prazo</th><th>Cliente</th><th>Descrição</th><th>Responsável</th><th>Status</th><th>Anexo</th><th></th></tr></thead>
-        <tbody id="internalTable"></tbody>
-      </table>
-    </div>
+    <!-- um quadro por pessoa da equipe, com as demandas dela -->
+    <div id="internalBoard" class="int-board"></div>
   </div>
 
   <!-- ── CLIENTES ── -->
@@ -4240,37 +4236,44 @@ async function renderInternals() {
   const editI = canEdit('internal');
   const currentUser = JSON.parse(localStorage.getItem('sea_usuario') || '{}');
   const today = new Date().toISOString().slice(0,10);
-  document.getElementById('internalTable').innerHTML = filtered.length ? filtered.map(d => {
-    const cl       = getClient(d.cliente_id);
-    const vencida  = d.status === 'pendente' && d.prazo < today;
-    const statusBg = d.status === 'concluida' ? '#27AE6022' : d.status === 'aceita' ? '#3498DB22' : '#E6B80022';
-    const statusCl = d.status === 'concluida' ? '#27AE60'   : d.status === 'aceita' ? '#3498DB'   : '#B8860B';
-    const statusLb = d.status === 'concluida' ? 'Concluída' : d.status === 'aceita' ? 'Demanda aceita' : 'Pendente';
-    const anexoHtml = d.anexo_b64
-      ? `<a href="${d.anexo_b64}" download="${d.anexo_nome||'anexo'}" style="font-size:11px;color:var(--primary);font-weight:600" title="${d.anexo_nome||''}">📎 ${d.anexo_nome||'Anexo'}</a>`
-      : '—';
+  const statusInfo = st => st === 'concluida' ? ['#27AE60', '#27AE6022', 'Concluída'] : st === 'aceita' ? ['#3498DB', '#3498DB22', 'Demanda aceita'] : ['#B8860B', '#E6B80022', 'Pendente'];
+  const ordem = { pendente: 0, aceita: 1, concluida: 2 };
+  const cardInt = d => {
+    const cl = getClient(d.cliente_id);
+    const [statusCl, statusBg, statusLb] = statusInfo(d.status);
+    const vencida = d.status !== 'concluida' && d.prazo < today;
     const canToggle = currentUser.papel === 'admin' || d.responsavel_id === currentUser.id || d.criado_por === currentUser.id;
-    const statusCell = canToggle
-      ? `<select onclick="event.stopPropagation()" onchange="toggleInternalStatus('${d.id}',this.value)"
-           style="border:1px solid ${statusCl}55;background:${statusBg};color:${statusCl};border-radius:100px;padding:3px 8px;font-size:11px;font-weight:600;cursor:pointer;outline:none">
+    const statusEl = canToggle
+      ? `<select onclick="event.stopPropagation()" onchange="toggleInternalStatus('${d.id}',this.value)" style="border:1px solid ${statusCl}55;background:${statusBg};color:${statusCl};border-radius:100px;padding:3px 8px;font-size:11px;font-weight:600;cursor:pointer;outline:none">
            <option value="pendente" ${d.status==='pendente'?'selected':''}>Pendente</option>
            <option value="concluida" ${d.status==='concluida'?'selected':''}>Concluída</option>
            <option value="aceita" ${d.status==='aceita'?'selected':''}>Demanda aceita</option>
          </select>`
       : `<span class="badge" style="background:${statusBg};color:${statusCl}">${statusLb}</span>`;
-    return `<tr style="cursor:pointer;${d.status==='concluida'?'opacity:0.6':''}" onclick="openInternalDetail('${d.id}')">
-      <td style="white-space:nowrap;${vencida&&d.status!=='concluida'?'color:#E74C3C;font-weight:600':''}">${fmtDateFull(d.prazo)}</td>
-      <td><strong>${cl.name}</strong></td>
-      <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;${d.status==='concluida'?'text-decoration:line-through':''}">${d.descricao}</td>
-      <td>${d.responsavel_nome||'—'}</td>
-      <td onclick="event.stopPropagation()">${statusCell}</td>
-      <td onclick="event.stopPropagation()">${anexoHtml}</td>
-      <td onclick="event.stopPropagation()"><div class="row-actions">
-        ${editI ? `<button class="btn btn-ghost btn-sm" onclick="openInternalForm('${d.id}')">Editar</button>
-        <button class="btn btn-danger btn-sm" onclick="deleteInternal('${d.id}')">Excluir</button>` : ''}
-      </div></td>
-    </tr>`;
-  }).join('') : `<tr><td colspan="7" style="text-align:center;padding:40px;color:var(--muted)">Nenhuma demanda interna encontrada.</td></tr>`;
+    return `<div class="int-card ${d.status==='concluida'?'feita':''}" onclick="openInternalDetail('${d.id}')">
+      <div class="int-cli">${cl.name || 'Sem cliente'}</div>
+      <div class="int-desc">${d.descricao || ''}</div>
+      <div class="int-prazo ${vencida?'atrasada':''}">Prazo: ${fmtDateFull(d.prazo)}${vencida?' · atrasada':''}</div>
+      <div class="int-rod" onclick="event.stopPropagation()">${statusEl}
+        ${d.anexo_b64 ? `<a href="${d.anexo_b64}" download="${d.anexo_nome||'anexo'}" title="${d.anexo_nome||''}">📎 Anexo</a>` : ''}
+        ${editI ? `<span class="int-acoes"><button class="btn btn-ghost btn-sm" onclick="openInternalForm('${d.id}')">Editar</button><button class="btn btn-danger btn-sm" onclick="deleteInternal('${d.id}')">Excluir</button></span>` : ''}
+      </div>
+    </div>`;
+  };
+  // colunas: cada pessoa da equipe (filtrada pelo responsável, se escolhido) e, se houver, "Sem responsável"
+  const pessoas = internalUsuarios.filter(isRespUser).filter(u => respF === 'all' || u.id === respF);
+  const cols = pessoas.map(u => ({ id: u.id, nome: (u.nome || '').trim(), itens: filtered.filter(d => d.responsavel_id === u.id) }));
+  const ids = new Set(pessoas.map(u => u.id));
+  const semResp = filtered.filter(d => !ids.has(d.responsavel_id));
+  if (semResp.length) cols.push({ id: 'x', nome: 'Sem responsável', itens: semResp });
+  cols.forEach(c => c.itens.sort((a, b) => (ordem[a.status] ?? 0) - (ordem[b.status] ?? 0) || String(a.prazo).localeCompare(String(b.prazo))));
+  document.getElementById('internalBoard').innerHTML = cols.length ? cols.map(c => {
+    const pend = c.itens.filter(d => d.status !== 'concluida').length;
+    return `<section class="int-col">
+      <div class="int-head"><span class="int-av">${c.nome.split(' ').map(w => w[0] || '').slice(0, 2).join('').toUpperCase()}</span><h3>${c.nome.split(' ')[0] || c.nome}</h3><b title="Demandas em aberto">${pend}</b></div>
+      <div class="int-list">${c.itens.map(cardInt).join('') || '<p class="int-vazio">Nada por aqui.</p>'}</div>
+    </section>`;
+  }).join('') : '<p class="empty-state">Nenhuma demanda interna encontrada.</p>';
 }
 
 async function openInternalForm(editId) {
@@ -8523,6 +8526,30 @@ footer b, footer strong, footer a { color:var(--sea-sand) !important; }
 body:has(#page-portal.active, #page-portal_colab.active) main { max-width:none !important; padding:16px 16px 20px !important; }
 body:has(#page-portal.active, #page-portal_colab.active) footer { display:none; }
 @media (min-width:1100px) { body:has(#page-portal.active, #page-portal_colab.active) main { margin-left:var(--sidebar-w) !important; } }
+
+
+/* Demandas Internas em quadros, um por pessoa da equipe (mesmo estilo do calendário do portal) */
+.int-board { display:flex; gap:14px; overflow-x:auto; padding-bottom:12px; align-items:flex-start; scroll-snap-type:x proximity; }
+.int-col { flex:0 0 280px; background:#0e1a31; border:1px solid var(--sea-line); border-radius:14px; padding:12px; scroll-snap-align:start; }
+.int-head { display:flex; align-items:center; gap:10px; padding:2px 4px 12px; }
+.int-head h3 { font-size:15px; color:var(--sea-on); flex:1; }
+.int-head b { background:#18243d; color:var(--sea-sand); border-radius:10px; padding:1px 9px; font-size:12px; }
+.int-av { width:30px; height:30px; border-radius:50%; background:#18243d; border:1px solid var(--sea-line); color:var(--sea-sand); display:grid; place-items:center; font-size:11px; font-weight:700; flex:none; }
+.int-list { display:grid; gap:10px; }
+.int-card { background:#fff; color:var(--sea-ink); border-radius:12px; padding:12px; cursor:pointer; box-shadow:0 2px 10px rgba(0,0,0,.25); display:grid; gap:6px; --text:var(--sea-ink); --muted:var(--sea-mut); }
+.int-card:hover { outline:2px solid var(--sea-sand); }
+.int-card.feita { opacity:.6; }
+.int-card.feita .int-desc { text-decoration:line-through; }
+.int-cli { font-weight:700; font-size:13.5px; }
+.int-desc { font-size:13px; line-height:1.4; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+.int-prazo { font-size:11.5px; color:var(--sea-mut); font-weight:600; }
+.int-prazo.atrasada { color:#a32a1c; }
+.int-rod { display:flex; flex-wrap:wrap; gap:6px; align-items:center; font-size:11px; }
+.int-rod a { color:var(--sea-ink); font-weight:600; }
+.int-acoes { margin-left:auto; display:flex; gap:4px; }
+.int-vazio { color:var(--sea-on2); font-size:13px; padding:6px 4px; }
+/* calendário editorial e demandas saem do menu: a equipe trabalha pelo calendário do Portal do Cliente */
+.nav-item[data-page="calendario"], .nav-item[data-page="demands"] { display:none !important; }
 
 /* no computador, o menu fica sempre aberto, como no portal */
 @media (min-width:1100px) {
