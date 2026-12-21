@@ -113,7 +113,7 @@ equipe.get('/', async (req, res) => {
     if (error) throw error;
     const docs = await lerDocs([GLOBAL, ...clientes.map(c => c.id)]);
     res.json({
-      usuario: { nome: req.usuario.nome },
+      usuario: { nome: req.usuario.nome, papel: req.usuario.papel },
       global: docs[GLOBAL] ? { dados: docs[GLOBAL].dados, versao: docs[GLOBAL].versao } : { dados: {}, versao: 0 },
       clientes: clientes.map(c => ({ id: c.id, nome: c.nome, dados: docs[c.id]?.dados || null, versao: docs[c.id]?.versao || 0 }))
     });
