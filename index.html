@@ -8446,7 +8446,7 @@ header .btn-ghost:hover, main > .page .page-header .btn-ghost:hover { border-col
 
 /* cabeçalho escuro, com a logo branca */
 header { background:rgba(10,20,40,.92) !important; backdrop-filter:blur(8px); border-bottom:1px solid var(--sea-line) !important; }
-.header-logo, #loginScreen img { content:url(/logo-sea.png); }
+.header-logo { content:url(/logo-sea.png); }
 .header-title { color:var(--sea-on) !important; font-weight:600 !important; }
 .hamburger { background:var(--sea-panel) !important; border-color:var(--sea-line) !important; }
 .hamburger span { background:var(--sea-on) !important; }
@@ -8475,12 +8475,15 @@ footer b, footer strong, footer a { color:var(--sea-sand) !important; }
 .modal-overlay { background:rgba(4,9,20,.6) !important; }
 .modal .form-label, .table-wrap .form-label { color:var(--sea-mut) !important; }
 
-/* login */
-#loginScreen { background:radial-gradient(900px 500px at 92% -10%,rgba(220,182,142,.13),transparent 60%) no-repeat,var(--sea-bg) !important; }
-#loginScreen img { width:180px !important; }
-#loginScreen label { color:var(--sea-on) !important; }
-#loginScreen button { background:var(--sea-sand) !important; color:var(--sea-ink) !important; border-radius:24px !important; }
-#loginScreen a, #loginScreen [onclick*="EsqueciSenha"] { color:var(--sea-sand) !important; background:none !important; }
+/* login: cartão claro com a logo azul */
+#loginScreen { background:radial-gradient(900px 500px at 92% -10%,rgba(220,182,142,.13),transparent 60%) no-repeat,var(--sea-bg) !important; padding:20px; }
+#loginScreen > div { background:#fff; border-radius:18px; padding:34px 28px 28px !important; box-shadow:0 20px 60px rgba(0,0,0,.35);
+  --text:var(--sea-ink); --muted:var(--sea-mut); --border:#c6cbd6; --surface:#fff; --surface2:#e9ebf0; color:var(--sea-ink); }
+#loginScreen img { content:url(/logo-sea-azul.png); width:200px !important; margin-bottom:28px !important; }
+#loginScreen label { color:var(--sea-ink) !important; }
+#loginScreen button { background:var(--sea-ink) !important; color:#fff !important; border-radius:24px !important; }
+#loginScreen a[onclick*="EsqueciSenha"] { color:var(--sea-ink) !important; }
+#loginScreen a[href="/portal"] { border-radius:24px !important; border-color:#c6cbd6 !important; color:var(--sea-ink) !important; }
 
 /* no computador, o menu fica sempre aberto, como no portal */
 @media (min-width:1100px) {
