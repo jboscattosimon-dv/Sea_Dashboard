@@ -234,6 +234,33 @@ function prazoDosLinks(d) {
 }
 const linksDoBriefing = x => Object.fromEntries(GRUPOS_BRIEFING.map(g => [g, Object.fromEntries([0, 1, 2].map(i => [i, link(x?.[g]?.[i])]))]));
 
+// Dados do cliente (ficam no documento 'reservado:'): o cliente e a administradora preenchem; a equipe
+// só recebe os nomes dos campos que faltam. Com dado pendente, nenhum conteúdo vai para "postados".
+const CADASTRO = [['nome', 'Nome completo'], ['emp', 'Clínica / empresa'], ['esp', 'Especialidade'], ['cpf', 'CPF'], ['cnpj', 'CNPJ', 'opcional'], ['mail', 'E-mail'], ['tel', 'WhatsApp pessoal'], ['telp', 'WhatsApp profissional', 'opcional'],
+  ['ig', 'Instagram'], ['rua', 'Endereço'], ['num', 'Número'], ['comp', 'Complemento', 'opcional'], ['bai', 'Bairro'], ['cid', 'Cidade'], ['uf', 'Estado'], ['cep', 'CEP'],
+  ['nasc', 'Data de nascimento'], ['ass', 'Responsável pelas aprovações']];
+// O site saiu da tela; quem já tinha um salvo continua com ele guardado, sem aparecer.
+// o que ainda não foi preenchido aproveita os campos antigos (doc = CPF ou CNPJ; end = endereço inteiro) e o
+// cadastro da dashboard; um campo apagado (vazio) continua pendente
+function cadastro(dc, c) {
+  const cnpj = String(dc?.doc || '').replace(/\D/g, '').length === 14;
+  const base = { nome: String(c?.nome || '').replace(/^Dra?\.\s*/, ''), mail: c?.email, tel: c?.telefone, [cnpj ? 'cnpj' : 'cpf']: dc?.doc, rua: dc?.end };
+  return Object.fromEntries(CADASTRO.map(([k]) => [k, texto(dc?.[k] ?? base[k] ?? '', 2000)]));
+}
+const camposDoCadastro = x => Object.fromEntries(CADASTRO.filter(([k]) => typeof x?.[k] === 'string').map(([k]) => [k, texto(x[k], 2000)]));
+const pendencias = dc => CADASTRO.filter(([k, , opcional]) => !opcional && !String(dc[k] || '').trim()).map(x => x[1]);
+// devolve à lista anterior os cartões que alguém tentou marcar como postados; retorna o que voltou
+function barrarPostagem(antes, d) {
+  const era = new Map(lista(antes?.cs).map(c => [c.id, c])), volta = [];
+  lista(d.cs).forEach(c => {
+    const a = era.get(c.id);
+    if (c.l !== 'po' || c.arq || a?.l === 'po' || (a?.arq && a.al === 'po')) return;
+    c.l = a && !a.arq ? a.l : a?.al || 'ok';
+    volta.push({ id: c.id, l: c.l });
+  });
+  return volta;
+}
+
 function doCliente(guardado, novo, agora = new Date()) {
   const d = copia(guardado), n = novo && typeof novo === 'object' ? novo : {};
   QUADROS.forEach(([k]) => {
@@ -393,5 +420,5 @@ function horarioValido(d, h, hoje) {
 // O cliente vê os horários livres e o próprio; nunca quem reservou os outros.
 const agendaDoCliente = (h, id, hoje) => lista(h).filter(x => x.c === id || (!x.c && x.d >= hoje));
 
-module.exports = { FORMATO, ETAPAS, LISTAS, migrar, paraEquipe, paraCliente, daEquipe, doCliente, anotarHistorico, notaReservada, nivelDaNota, avancarReestruturacao, demandasDaReestruturacao,
+module.exports = { cadastro, camposDoCadastro, pendencias, barrarPostagem, FORMATO, ETAPAS, LISTAS, migrar, paraEquipe, paraCliente, daEquipe, doCliente, anotarHistorico, notaReservada, nivelDaNota, avancarReestruturacao, demandasDaReestruturacao,
   horarioValido, agendaDoCliente, somaDias, somaUteis };

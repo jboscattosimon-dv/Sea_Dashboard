@@ -3,7 +3,8 @@
 // A equipe (login da dashboard) vê e edita todos; o cliente (login do portal) só o próprio,
 // sem rascunhos nem anotações internas. As regras de quem vê e altera o quê estão em portal-novo-regras.js.
 // Outros documentos na mesma tabela: '_agenda' (horários das reuniões mensais),
-// 'reservado:<cliente>' (dados, contrato e acessos) e 'contrato:<cliente>:<id>' (PDF), só da administradora.
+// 'reservado:<cliente>' (dados, contrato e acessos) e 'contrato:<cliente>:<id>' (PDF), só da administradora;
+// do 'reservado:', o cliente vê e altera apenas os próprios dados (dc).
 const express = require('express');
 const crypto = require('crypto');
 const supabase = require('../supabase');
@@ -138,6 +139,16 @@ async function urlsPrivadas(id) {
   return Object.fromEntries(data.filter(x => x.signedUrl).map(x => [x.path, x.signedUrl]));
 }
 
+// Dados do cadastro de um ou de todos os clientes: { id: { dc, pend } }. Lê só o campo dc, nunca contrato ou senhas.
+async function cadastros(id) {
+  let c = supabase.from('clientes').select('id, nome, email, telefone'), r = supabase.from('portal_novo_docs').select('chave, dc:dados->dc');
+  if (id) { c = c.eq('id', id); r = r.eq('chave', 'reservado:' + id); } else r = r.like('chave', 'reservado:%');
+  const [cs, rs] = await Promise.all([c, r]);
+  if (cs.error || rs.error) throw cs.error || rs.error;
+  const m = new Map(rs.data.map(x => [x.chave.slice(10), x.dc]));
+  return Object.fromEntries(cs.data.map(x => { const dc = P.cadastro(m.get(x.id), x); return [x.id, { dc, pend: P.pendencias(dc) }]; }));
+}
+
 const falha = (res, e, msg) => { console.error('[portal-novo]', msg, e?.message || e); res.status(500).json({ erro: msg }); };
 
 // ---------- equipe ----------
@@ -175,13 +186,13 @@ equipe.get('/', async (req, res) => {
   try {
     const { data: clientes, error } = await supabase.from('clientes').select('id, nome').order('nome');
     if (error) throw error;
-    const [docs, gerais, pessoas] = await Promise.all([lerPortais(clientes.map(c => c.id)), lerDocs([GLOBAL, AGENDA]), equipePorFuncao()]);
+    const [docs, gerais, pessoas, cad] = await Promise.all([lerPortais(clientes.map(c => c.id)), lerDocs([GLOBAL, AGENDA]), equipePorFuncao(), cadastros()]);
     res.json({
       usuario: { nome: req.eu.nome, admin: req.eu.admin, gestao: req.eu.gestao, funcao: req.eu.funcao },
       equipe: Object.fromEntries(Object.entries(pessoas).map(([k, v]) => [k, v.map(p => p.nome)])),
       global: { dados: gerais[GLOBAL]?.dados || {}, versao: gerais[GLOBAL]?.versao || 0 },
       agenda: gerais[AGENDA]?.dados.h || [],
-      clientes: clientes.map(c => ({ id: c.id, nome: c.nome, dados: P.paraEquipe(docs[c.id]?.dados || null, req.eu.admin, req.eu.gestao), versao: docs[c.id]?.versao || 0 }))
+      clientes: clientes.map(c => ({ id: c.id, nome: c.nome, dados: P.paraEquipe(docs[c.id]?.dados || null, req.eu.admin, req.eu.gestao), versao: docs[c.id]?.versao || 0, pend: cad[c.id]?.pend || [] }))
     });
   } catch (e) { falha(res, e, 'Erro ao carregar o portal'); }
 });
@@ -203,12 +214,18 @@ equipe.put('/docs/:chave', async (req, res) => {
     const novo = P.daEquipe(atual?.dados, dados, admin, req.eu.gestao), d0 = atual?.dados.rz?.d || [], pedido = JSON.stringify(novo.rz);
     // o cliente pode ter aprovado antes de a equipe marcar a entrega
     if ([0, 2].some(i => novo.rz?.d?.[i] && !d0[i])) P.avancarReestruturacao(novo, hojeISO());
+    // com dados do cliente pendentes, nenhum conteúdo é marcado como postado
+    let barrado = {};
+    if ((novo.cs || []).some(x => x.l === 'po' && (atual?.dados.cs || []).find(y => y.id === x.id)?.l !== 'po')) {
+      const { pend } = (await cadastros(c.id))[c.id], volta = pend.length ? P.barrarPostagem(atual?.dados, novo) : [];
+      if (volta.length) barrado = { volta, pend };
+    }
     const linhas = P.anotarHistorico(atual?.dados, novo, req.eu.nome);
     const r = await salvarDoc(chave, novo, +versao || 0, req.eu.nome);
     if (r.conflito) return conflito(tela(r.atual && { ...r.atual, dados: P.migrar(r.atual.dados) }));
     await historico(c.id, c.nome, req.eu.nome, linhas);
     if (JSON.stringify(novo.rz) !== JSON.stringify(atual?.dados.rz)) await demandasDaReestruturacao(c.id, novo);
-    res.json({ versao: r.versao, ...(JSON.stringify(novo.rz) !== pedido ? { rz: novo.rz } : {}) });
+    res.json({ versao: r.versao, ...(JSON.stringify(novo.rz) !== pedido ? { rz: novo.rz } : {}), ...barrado });
   } catch (e) { falha(res, e, 'Erro ao salvar'); }
 });
 
@@ -295,11 +312,14 @@ function decifrar(x) {
   d.setAuthTag(tag);
   return Buffer.concat([d.update(t), d.final()]).toString('utf8');
 }
-const paraTela = d => ({ dc: d.dc || {}, ct: d.ct || {}, pdf: d.pdf || [], ac: (d.ac || []).map(({ p, ...a }) => ({ ...a, tem: !!p })), senhas: !!chaveSenhas() });
+const paraTela = (d, c) => ({ dc: c.dc, pend: c.pend, ct: d.ct || {}, pdf: d.pdf || [], ac: (d.ac || []).map(({ p, ...a }) => ({ ...a, tem: !!p })), senhas: !!chaveSenhas() });
 const campos = x => Object.fromEntries(Object.entries(x && typeof x === 'object' ? x : {}).slice(0, 40).map(([k, v]) => [k.slice(0, 20), String(v ?? '').slice(0, 2000)]));
 
 reservado.get('/', async (req, res) => {
-  try { res.json(paraTela((await lerDocs([chaveReservado(req)]))[chaveReservado(req)]?.dados || {})); }
+  try {
+    const [d, c] = await Promise.all([lerDocs([chaveReservado(req)]), cadastros(req.alvo.id)]);
+    res.json(paraTela(d[chaveReservado(req)]?.dados || {}, c[req.alvo.id]));
+  }
   catch (e) { falha(res, e, 'Não foi possível carregar os dados reservados'); }
 });
 
@@ -312,7 +332,7 @@ reservado.put('/', async (req, res) => {
       mudou.clear();
       const antes = JSON.stringify(d);
       const trocar = (k, v, nome) => { if (JSON.stringify(d[k] ?? null) !== JSON.stringify(v)) { d[k] = v; mudou.add(nome); } };
-      if (b.dc) trocar('dc', campos(b.dc), 'os dados do cliente');
+      if (b.dc) trocar('dc', { ...d.dc, ...P.camposDoCadastro(b.dc) }, 'os dados do cliente');
       if (b.ct) trocar('ct', campos(b.ct), 'os dados do contrato');
       if (ac) {
         const ja = new Map((d.ac || []).map(a => [a.id, a]));
@@ -324,7 +344,7 @@ reservado.put('/', async (req, res) => {
       if (JSON.stringify(d) === antes) return { igual: true };
     });
     await historico(req.alvo.id, req.alvo.nome, req.eu.nome, [...mudou].map(x => `Alterou ${x}`));
-    res.json(paraTela(r.dados));
+    res.json(paraTela(r.dados, (await cadastros(req.alvo.id))[req.alvo.id]));
   } catch (e) { falha(res, e, 'Não foi possível salvar os dados reservados'); }
 });
 
@@ -352,7 +372,7 @@ reservado.post('/contrato', async (req, res) => {
     await salvarDoc(`contrato:${req.alvo.id}:${id}`, { b64: arq.toString('base64') }, 0, req.eu.nome);
     const r = await alterarDoc(chaveReservado(req), req.eu.nome, d => { (d.pdf ||= []).push({ id, n: nome, d: hojeISO() }); });
     await historico(req.alvo.id, req.alvo.nome, req.eu.nome, ['Anexou um contrato em PDF']);
-    res.json(paraTela(r.dados));
+    res.json(paraTela(r.dados, (await cadastros(req.alvo.id))[req.alvo.id]));
   } catch (e) { falha(res, e, 'Não foi possível guardar o contrato'); }
 });
 reservado.get('/contrato/:id', async (req, res) => {
@@ -368,7 +388,7 @@ reservado.delete('/contrato/:id', async (req, res) => {
     const { error } = await supabase.from('portal_novo_docs').delete().eq('chave', `contrato:${req.alvo.id}:${req.params.id}`);
     if (error) throw error;
     await historico(req.alvo.id, req.alvo.nome, req.eu.nome, ['Removeu um contrato em PDF']);
-    res.json(paraTela(r.dados));
+    res.json(paraTela(r.dados, (await cadastros(req.alvo.id))[req.alvo.id]));
   } catch (e) { falha(res, e, 'Não foi possível remover o contrato'); }
 });
 
@@ -380,11 +400,11 @@ cliente.get('/', async (req, res) => {
   try {
     const c = await clienteDe(req.cliente.cliente_id);
     if (!c) return res.status(404).json({ erro: 'Cliente não encontrado' });
-    const [docs, gerais] = await Promise.all([lerPortais([c.id]), lerDocs([GLOBAL, AGENDA])]);
+    const [docs, gerais, cad] = await Promise.all([lerPortais([c.id]), lerDocs([GLOBAL, AGENDA]), cadastros(c.id)]);
     res.json({
       global: { dados: gerais[GLOBAL]?.dados || {}, versao: 0 },
       agenda: P.agendaDoCliente(gerais[AGENDA]?.dados.h, c.id, hojeISO()),
-      cliente: { id: c.id, nome: c.nome, dados: P.paraCliente(docs[c.id]?.dados || null), versao: docs[c.id]?.versao || 0 }
+      cliente: { id: c.id, nome: c.nome, dados: P.paraCliente(docs[c.id]?.dados || null), versao: docs[c.id]?.versao || 0, ...cad[c.id] }
     });
   } catch (e) { falha(res, e, 'Erro ao carregar o portal'); }
 });
@@ -434,6 +454,24 @@ cliente.post('/agenda', async (req, res) => {
 cliente.post('/upload-url', async (req, res) => {
   try { res.json(await urlDeEnvio(req.cliente.cliente_id, req.body?.nome, !!req.body?.privado)); }
   catch (e) { falha(res, e, 'Erro ao preparar o envio do arquivo'); }
+});
+
+// Dados do próprio cliente: grava só os campos enviados
+cliente.put('/dados', async (req, res) => {
+  const id = req.cliente.cliente_id, dc = P.camposDoCadastro(req.body?.dc);
+  try {
+    const c = await clienteDe(id);
+    if (!c) return res.status(404).json({ erro: 'Cliente não encontrado' });
+    let mudou = false;
+    await alterarDoc('reservado:' + id, 'cliente: ' + c.nome, d => {
+      const novo = { ...d.dc, ...dc };
+      mudou = JSON.stringify(novo) !== JSON.stringify(d.dc || {});
+      if (!mudou) return { igual: true };
+      d.dc = novo;
+    });
+    if (mudou) await historico(id, c.nome, `${c.nome} (cliente)`, ['Alterou os dados do cliente']);
+    res.json({ pend: (await cadastros(id))[id].pend });
+  } catch (e) { falha(res, e, 'Não foi possível salvar os seus dados'); }
 });
 
 cliente.get('/arquivos', async (req, res) => {
