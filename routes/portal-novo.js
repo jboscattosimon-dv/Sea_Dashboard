@@ -14,6 +14,7 @@ const { hojeISO, funcaoDe } = require('../colaborador-regras');
 const P = require('../portal-novo-regras');
 
 const BUCKET = 'Portal';
+const PRIVADO = 'portal-privado'; // banco de fotos e arquivos do cliente (scripts/portal-arquivos-privados.sql)
 const GLOBAL = '_global';
 const AGENDA = '_agenda';
 
@@ -117,13 +118,24 @@ async function equipePorFuncao() {
   return m;
 }
 
-async function urlDeEnvio(pasta, nome) {
+async function urlDeEnvio(pasta, nome, privado) {
   const limpo = String(nome || 'arquivo').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9._-]/g, '_').slice(-80);
-  const caminho = `portal-novo/${pasta}/${Date.now()}_${Math.random().toString(36).slice(2, 8)}_${limpo}`;
-  const { data, error } = await supabase.storage.from(BUCKET).createSignedUploadUrl(caminho);
+  const caminho = `${privado ? '' : 'portal-novo/'}${pasta}/${Date.now()}_${crypto.randomBytes(16).toString('hex')}_${limpo}`;
+  const { data, error } = await supabase.storage.from(privado ? PRIVADO : BUCKET).createSignedUploadUrl(caminho);
   if (error) throw error;
+  if (privado) return { envio: data.signedUrl, p: caminho };
   const { data: pub } = supabase.storage.from(BUCKET).getPublicUrl(caminho);
   return { envio: data.signedUrl, url: pub.publicUrl };
+}
+
+// Endereços para ver os arquivos privados de UM cliente: valem 1 hora e só saem para os arquivos
+// que constam no documento dele E estão na pasta dele.
+async function urlsPrivadas(id) {
+  const d = (await lerPortais([id]))[id]?.dados, ps = (d?.fb || []).map(f => f.p).filter(p => typeof p === 'string' && p.startsWith(id + '/') && !p.includes('..'));
+  if (!ps.length) return {};
+  const { data, error } = await supabase.storage.from(PRIVADO).createSignedUrls(ps, 3600);
+  if (error) throw error;
+  return Object.fromEntries(data.filter(x => x.signedUrl).map(x => [x.path, x.signedUrl]));
 }
 
 const falha = (res, e, msg) => { console.error('[portal-novo]', msg, e?.message || e); res.status(500).json({ erro: msg }); };
@@ -250,6 +262,11 @@ equipe.get('/onboarding/:cliente', (req, res, next) => (req.eu.gestao ? next() :
     o.etapas = (o.etapas || []).sort(ordem).map(e => ({ nome: e.nome, tarefas: (e.tarefas || []).sort(ordem).map(t => ({ titulo: t.titulo, status: t.status, prazo: t.prazo, responsavel: t.responsavel?.nome || '' })) }));
     res.json({ onboarding: o });
   } catch (e) { falha(res, e, 'Não foi possível carregar o onboarding'); }
+});
+
+equipe.get('/arquivos/:cliente', comCliente, async (req, res) => {
+  try { res.json({ urls: await urlsPrivadas(req.alvo.id) }); }
+  catch (e) { falha(res, e, 'Não foi possível abrir os arquivos'); }
 });
 
 // ---------- só a administradora ----------
@@ -415,8 +432,13 @@ cliente.post('/agenda', async (req, res) => {
 });
 
 cliente.post('/upload-url', async (req, res) => {
-  try { res.json(await urlDeEnvio(req.cliente.cliente_id, req.body?.nome)); }
+  try { res.json(await urlDeEnvio(req.cliente.cliente_id, req.body?.nome, !!req.body?.privado)); }
   catch (e) { falha(res, e, 'Erro ao preparar o envio do arquivo'); }
+});
+
+cliente.get('/arquivos', async (req, res) => {
+  try { res.json({ urls: await urlsPrivadas(req.cliente.cliente_id) }); }
+  catch (e) { falha(res, e, 'Não foi possível abrir os arquivos'); }
 });
 
 module.exports = { equipe, cliente, AGENDA, alterarDoc, lerPortais, lerDocs, demandasDaReestruturacao };

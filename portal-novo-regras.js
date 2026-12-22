@@ -150,6 +150,11 @@ function daEquipe(guardado, novo, admin, gestao = false) {
     const antes = new Map(lista(quadro(g, k)?.cs).map(c => [c.id, c]));
     lista(quadro(d, k)?.cs).forEach(c => { c.hi = lista(antes.get(c.id)?.hi); });
   });
+  // o banco de fotos é do cliente; os links de referência precisam ser endereços da internet
+  ['fb', 'fp'].forEach(k => { if (g[k]) d[k] = g[k]; else delete d[k]; });
+  QUADROS.forEach(([k]) => lista(quadro(d, k)?.cs).forEach(c => {
+    if ('rl' in c) c.rl = lista(c.rl).filter(u => typeof u === 'string' && /^https?:\/\//i.test(u)).map(u => u.slice(0, 2000)).slice(0, 50);
+  }));
   // as notas que a pessoa não recebe continuam guardadas, no mesmo lugar
   const antigas = lista(g.nt), porId = new Map(antigas.map(n => [n.id, n]));
   const notas = lista(d.nt).filter(n => n && typeof n === 'object').map(({ adm, rv, ...n }) => {
@@ -211,6 +216,14 @@ function notaDoCliente(n) {
   };
 }
 
+// Banco de fotos e arquivos: pastas fixas mais as que o cliente cria. O arquivo é guardado pelo
+// caminho no espaço privado (p); quem confere de quem é o caminho é a rota que gera o endereço.
+const PASTAS = ['pro', 'dia', 'logo', 'cat', 'ad', 'dep'], SO_IMAGEM = ['pro', 'dia', 'ad'];
+const pastas = x => lista(x).filter(p => /^p\d{10,16}$/.test(p?.id || '') && String(p.n || '').trim() && String(p.p || '').trim())
+  .map(p => ({ id: p.id, n: texto(p.n, 80), p: texto(p.p, 500) })).slice(0, 40);
+const arquivos = (x, minhas) => lista(x).map(f => ({ id: novoId(f?.id), n: texto(f?.n, 200), t: ['img', 'vid', 'aud'].includes(f?.t) ? f.t : 'doc', p: texto(f?.p, 300), g: f?.g, d: quando(f?.d) }))
+  .filter(f => f.id && /^[\w-]+\/[\w.-]+$/.test(f.p) && (PASTAS.includes(f.g) || minhas.some(p => p.id === f.g)) && (f.t === 'img' || !SO_IMAGEM.includes(f.g))).slice(0, 1000);
+
 function doCliente(guardado, novo) {
   const d = copia(guardado), n = novo && typeof novo === 'object' ? novo : {};
   QUADROS.forEach(([k]) => {
@@ -242,6 +255,9 @@ function doCliente(guardado, novo) {
     if (!Array.isArray(np[k])) return;
     p[k] = [...lista(p[k]).filter(a => a.w !== 'c'), ...lista(np[k]).filter(a => a?.w === 'c').map(a => ({ ...anexo(a), w: 'c' }))];
   });
+  // banco de fotos: é do cliente, que envia e remove; a equipe só vê e baixa
+  if (Array.isArray(n.fp)) d.fp = pastas(n.fp);
+  if (Array.isArray(n.fb)) d.fb = arquivos(n.fb, lista(d.fp));
   ['bv0', 'bvok', 'tvis'].forEach(k => { if (n[k]) d[k] = 1; });
   return d;
 }
@@ -274,14 +290,14 @@ function demandasDaReestruturacao(d, hoje) {
 // ---------- histórico: o que mudou entre o documento guardado e o novo ----------
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 const CAMPOS = [['t', 'o título'], ['txt', 'o texto'], ['oc', 'as orientações para o cliente'], ['oi', 'as orientações internas'], ['pdt', 'a data da postagem'], ['fmt', 'o formato'], ['dfm', 'o formato do destaque']];
-const ARQUIVOS = [['eq', 'arte ou vídeo pronto', 'artes ou vídeos prontos'], ['cl', 'arquivo do cliente', 'arquivos do cliente'], ['rf', 'referência', 'referências']];
+const ARQUIVOS = [['eq', 'arte ou vídeo pronto', 'artes ou vídeos prontos'], ['cl', 'arquivo do cliente', 'arquivos do cliente'], ['rf', 'referência', 'referências'], ['rl', 'link de referência', 'links de referência']];
 const igual = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const vazio = x => (!x || (Array.isArray(x) && !x.length) ? null : x);
 const br = iso => String(iso || '').split('-').reverse().join('/');
 
 function mudancasDoCartao(a, b, nomeLista, cliente) {
   const r = [];
-  if (a.l !== b.l && !b.arq && !a.arq) r.push(cliente && a.l === 'ra' && b.l === 'rg' ? 'Aprovou o roteiro' : cliente && b.l === 'ok' ? 'Deu a aprovação final' : `Moveu para "${nomeLista(b.l)}"`);
+  if (a.l !== b.l && !b.arq && !a.arq) r.push(cliente && a.l === 'ra' && b.l === 'rg' ? 'Aprovou o roteiro' : cliente && b.l === 'ok' ? 'Deu a aprovação final' : b.l === 'po' ? 'Marcou como postado' : `Moveu para "${nomeLista(b.l)}"`);
   if (!a.arq !== !b.arq) r.push(b.arq ? 'Arquivou o cartão' : 'Restaurou o cartão');
   if (!a.rasc !== !b.rasc) r.push(b.rasc ? 'Voltou o cartão para rascunho' : 'Liberou para o cliente');
   if (!a.aj && b.aj) r.push(cliente ? 'Pediu alteração' : 'Marcou como alteração pedida');
@@ -341,6 +357,7 @@ function anotarHistorico(antes, depois, quem, agora = new Date(), cliente = fals
     if (Object.keys({ ...pa, ...pb }).some(k => /pdf$|^rn\d+$/.test(k) && !igual(pa[k] || [], pb[k] || []))) geral('Alterou os PDFs do perfil');
     if (!igual(a0.tf?.sg || {}, depois.tf?.sg || {})) geral('Alterou a estratégia de tráfego');
     if (!igual(a0.tf?.sp || {}, depois.tf?.sp || {})) geral('Publicou ou recolheu a estratégia de tráfego');
+    if (!igual([a0.fb || [], a0.fp || []], [depois.fb || [], depois.fp || []])) geral('Atualizou o banco de fotos e arquivos');
     if (!igual(a0.rz, depois.rz)) geral('Atualizou os prazos da reestruturação de perfil');
     if (!igual(a0.ob, depois.ob)) geral('Atualizou o mapa de início');
     if (!igual(a0.ini || '', depois.ini || '')) geral('Alterou a data da primeira postagem');
