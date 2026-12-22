@@ -149,6 +149,15 @@ async function cadastros(id) {
   return Object.fromEntries(cs.data.map(x => { const dc = P.cadastro(m.get(x.id), x); return [x.id, { dc, pend: P.pendencias(dc) }]; }));
 }
 
+// Endereço (1 hora) do print do perfil: só para o próprio cliente e para a administradora
+async function urlDoPrint(id) {
+  const { pp } = (await cadastros(id))[id]?.dc || {};
+  if (!P.printValido(pp, id)) return '';
+  const { data, error } = await supabase.storage.from(PRIVADO).createSignedUrls([pp], 3600);
+  if (error) throw error;
+  return data[0]?.signedUrl || '';
+}
+
 const falha = (res, e, msg) => { console.error('[portal-novo]', msg, e?.message || e); res.status(500).json({ erro: msg }); };
 
 // ---------- equipe ----------
@@ -192,6 +201,7 @@ equipe.get('/', async (req, res) => {
       equipe: Object.fromEntries(Object.entries(pessoas).map(([k, v]) => [k, v.map(p => p.nome)])),
       global: { dados: gerais[GLOBAL]?.dados || {}, versao: gerais[GLOBAL]?.versao || 0 },
       agenda: gerais[AGENDA]?.dados.h || [],
+      travaDesde: P.travaDesde(hojeISO()),
       clientes: clientes.map(c => ({ id: c.id, nome: c.nome, dados: P.paraEquipe(docs[c.id]?.dados || null, req.eu.admin, req.eu.gestao), versao: docs[c.id]?.versao || 0, pend: cad[c.id]?.pend || [] }))
     });
   } catch (e) { falha(res, e, 'Erro ao carregar o portal'); }
@@ -217,7 +227,7 @@ equipe.put('/docs/:chave', async (req, res) => {
     // com dados do cliente pendentes, nenhum conteúdo é marcado como postado
     let barrado = {};
     if ((novo.cs || []).some(x => x.l === 'po' && (atual?.dados.cs || []).find(y => y.id === x.id)?.l !== 'po')) {
-      const { pend } = (await cadastros(c.id))[c.id], volta = pend.length ? P.barrarPostagem(atual?.dados, novo) : [];
+      const { pend } = (await cadastros(c.id))[c.id], volta = pend.length && !P.travaDesde(hojeISO()) ? P.barrarPostagem(atual?.dados, novo) : [];
       if (volta.length) barrado = { volta, pend };
     }
     const linhas = P.anotarHistorico(atual?.dados, novo, req.eu.nome);
@@ -230,7 +240,7 @@ equipe.put('/docs/:chave', async (req, res) => {
 });
 
 equipe.post('/upload-url', async (req, res) => {
-  try { res.json(await urlDeEnvio(String(req.body?.cliente || 'geral').replace(/[^a-zA-Z0-9_-]/g, ''), req.body?.nome)); }
+  try { res.json(await urlDeEnvio(String(req.body?.cliente || 'geral').replace(/[^a-zA-Z0-9_-]/g, ''), req.body?.nome, req.eu.admin && !!req.body?.privado)); }
   catch (e) { falha(res, e, 'Erro ao preparar o envio do arquivo'); }
 });
 
@@ -323,6 +333,11 @@ reservado.get('/', async (req, res) => {
   catch (e) { falha(res, e, 'Não foi possível carregar os dados reservados'); }
 });
 
+reservado.get('/print', async (req, res) => {
+  try { res.json({ url: await urlDoPrint(req.alvo.id) }); }
+  catch (e) { falha(res, e, 'Não foi possível abrir o print'); }
+});
+
 reservado.put('/', async (req, res) => {
   const b = req.body || {}, ac = Array.isArray(b.ac) ? b.ac.slice(0, 100) : null;
   if (ac?.some(a => a.p) && !chaveSenhas()) return res.status(400).json({ erro: 'Para guardar senhas falta configurar a chave ACESSOS_CHAVE no servidor. Os outros dados continuam funcionando.' });
@@ -332,7 +347,7 @@ reservado.put('/', async (req, res) => {
       mudou.clear();
       const antes = JSON.stringify(d);
       const trocar = (k, v, nome) => { if (JSON.stringify(d[k] ?? null) !== JSON.stringify(v)) { d[k] = v; mudou.add(nome); } };
-      if (b.dc) trocar('dc', { ...d.dc, ...P.camposDoCadastro(b.dc) }, 'os dados do cliente');
+      if (b.dc) trocar('dc', { ...d.dc, ...P.camposDoCadastro(b.dc, req.alvo.id) }, 'os dados do cliente');
       if (b.ct) trocar('ct', campos(b.ct), 'os dados do contrato');
       if (ac) {
         const ja = new Map((d.ac || []).map(a => [a.id, a]));
@@ -403,6 +418,7 @@ cliente.get('/', async (req, res) => {
     const [docs, gerais, cad] = await Promise.all([lerPortais([c.id]), lerDocs([GLOBAL, AGENDA]), cadastros(c.id)]);
     res.json({
       global: { dados: gerais[GLOBAL]?.dados || {}, versao: 0 },
+      travaDesde: P.travaDesde(hojeISO()),
       agenda: P.agendaDoCliente(gerais[AGENDA]?.dados.h, c.id, hojeISO()),
       cliente: { id: c.id, nome: c.nome, dados: P.paraCliente(docs[c.id]?.dados || null), versao: docs[c.id]?.versao || 0, ...cad[c.id] }
     });
@@ -458,7 +474,7 @@ cliente.post('/upload-url', async (req, res) => {
 
 // Dados do próprio cliente: grava só os campos enviados
 cliente.put('/dados', async (req, res) => {
-  const id = req.cliente.cliente_id, dc = P.camposDoCadastro(req.body?.dc);
+  const id = req.cliente.cliente_id, dc = P.camposDoCadastro(req.body?.dc, id);
   try {
     const c = await clienteDe(id);
     if (!c) return res.status(404).json({ erro: 'Cliente não encontrado' });
@@ -472,6 +488,11 @@ cliente.put('/dados', async (req, res) => {
     if (mudou) await historico(id, c.nome, `${c.nome} (cliente)`, ['Alterou os dados do cliente']);
     res.json({ pend: (await cadastros(id))[id].pend });
   } catch (e) { falha(res, e, 'Não foi possível salvar os seus dados'); }
+});
+
+cliente.get('/print', async (req, res) => {
+  try { res.json({ url: await urlDoPrint(req.cliente.cliente_id) }); }
+  catch (e) { falha(res, e, 'Não foi possível abrir o print'); }
 });
 
 cliente.get('/arquivos', async (req, res) => {

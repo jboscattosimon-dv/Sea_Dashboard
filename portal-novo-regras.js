@@ -245,10 +245,21 @@ const CADASTRO = [['nome', 'Nome completo'], ['emp', 'Clínica / empresa'], ['es
 function cadastro(dc, c) {
   const cnpj = String(dc?.doc || '').replace(/\D/g, '').length === 14;
   const base = { nome: String(c?.nome || '').replace(/^Dra?\.\s*/, ''), mail: c?.email, tel: c?.telefone, [cnpj ? 'cnpj' : 'cpf']: dc?.doc, rua: dc?.end };
-  return Object.fromEntries(CADASTRO.map(([k]) => [k, texto(dc?.[k] ?? base[k] ?? '', 2000)]));
+  return { ...Object.fromEntries(CADASTRO.map(([k]) => [k, texto(dc?.[k] ?? base[k] ?? '', 2000)])), pp: texto(dc?.pp, 300) };
 }
-const camposDoCadastro = x => Object.fromEntries(CADASTRO.filter(([k]) => typeof x?.[k] === 'string').map(([k]) => [k, texto(x[k], 2000)]));
-const pendencias = dc => CADASTRO.filter(([k, , opcional]) => !opcional && !String(dc[k] || '').trim()).map(x => x[1]);
+// pp = caminho do print do perfil no espaço privado; só vale se estiver na pasta do próprio cliente
+const printValido = (p, id) => typeof p === 'string' && p.startsWith(id + '/') && /^[\w-]+\/[\w.-]+$/.test(p);
+function camposDoCadastro(x, id) {
+  const r = Object.fromEntries(CADASTRO.filter(([k]) => typeof x?.[k] === 'string').map(([k]) => [k, texto(x[k], 2000)]));
+  if (printValido(x?.pp, id)) r.pp = x.pp;
+  return r;
+}
+// Data (AAAA-MM-DD) em que a trava começa a valer, para dar alguns dias só com o aviso: variável DADOS_TRAVA_DESDE.
+// Vazia ou já passada = a trava vale; nesse caso devolve ''.
+function travaDesde(hoje, desde = process.env.DADOS_TRAVA_DESDE) {
+  return /^\d{4}-\d\d-\d\d$/.test(desde || '') && desde > hoje ? desde : '';
+}
+const pendencias = dc => [...CADASTRO, ['pp', 'Print do perfil do Instagram']].filter(([k, , opcional]) => !opcional && !String(dc[k] || '').trim()).map(x => x[1]);
 // devolve à lista anterior os cartões que alguém tentou marcar como postados; retorna o que voltou
 function barrarPostagem(antes, d) {
   const era = new Map(lista(antes?.cs).map(c => [c.id, c])), volta = [];
@@ -420,5 +431,5 @@ function horarioValido(d, h, hoje) {
 // O cliente vê os horários livres e o próprio; nunca quem reservou os outros.
 const agendaDoCliente = (h, id, hoje) => lista(h).filter(x => x.c === id || (!x.c && x.d >= hoje));
 
-module.exports = { cadastro, camposDoCadastro, pendencias, barrarPostagem, FORMATO, ETAPAS, LISTAS, migrar, paraEquipe, paraCliente, daEquipe, doCliente, anotarHistorico, notaReservada, nivelDaNota, avancarReestruturacao, demandasDaReestruturacao,
+module.exports = { cadastro, camposDoCadastro, pendencias, printValido, travaDesde, barrarPostagem, FORMATO, ETAPAS, LISTAS, migrar, paraEquipe, paraCliente, daEquipe, doCliente, anotarHistorico, notaReservada, nivelDaNota, avancarReestruturacao, demandasDaReestruturacao,
   horarioValido, agendaDoCliente, somaDias, somaUteis };
