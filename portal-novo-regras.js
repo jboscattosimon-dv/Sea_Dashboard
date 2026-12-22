@@ -128,7 +128,9 @@ function paraCliente(dados) {
   if (!dados) return dados;
   const d = paraEquipe(dados, false);
   if (Array.isArray(dados.nt)) d.nt = copia(dados.nt).map(({ rv, ...n }) => n); // o cliente vê todas as notas que ele mesmo enviou
-  delete d.ob; // mapa de iniciação ainda não é mostrado ao cliente
+  // aba Onboarding: o cliente recebe só a data da assinatura, e só durante os 30 primeiros dias
+  const ass = d.ob?.ass, dia = /^\d{4}-\d\d-\d\d$/.test(ass || '') ? 1 + Math.round((Date.parse(brasilia(new Date())) - Date.parse(ass)) / 864e5) : 0;
+  if (dia >= 1 && dia <= 30) d.ob = { ass, ok: [] }; else delete d.ob;
   QUADROS.forEach(([k]) => {
     const q = quadro(d, k);
     if (!q) return;
