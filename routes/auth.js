@@ -4,6 +4,7 @@ const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const supabase = require('../supabase');
 const { enviarEmailRecuperacaoSenha } = require('../email');
+const authMiddleware = require('../middleware/auth');
 const router = express.Router();
 
 // Login
@@ -30,8 +31,8 @@ router.post('/login', async (req, res) => {
   res.json({ token, usuario: { id: data.id, nome: data.nome, papel: data.papel, permissoes: data.permissoes || {} } });
 });
 
-// Cadastro
-router.post('/cadastro', async (req, res) => {
+// Cadastro de pessoas da equipe: só quem já está conectado como equipe pode criar contas
+router.post('/cadastro', authMiddleware, async (req, res) => {
   const { nome, email, senha, papel, permissoes } = req.body;
   const senha_hash = await bcrypt.hash(senha, 10);
 
