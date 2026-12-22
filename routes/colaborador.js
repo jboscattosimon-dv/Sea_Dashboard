@@ -1,0 +1,296 @@
+// Portal do Colaborador (/colaborador): o que cada pessoa da equipe vê do próprio trabalho,
+// mais demandas, dashboard e pagamentos por pauta para a gestão.
+// Tabelas: scripts/portal-colaborador-migration.sql. Regras: colaborador-regras.js.
+// Aqui a permissão é conferida no servidor (e no banco, porque o token vale 8h):
+// pagamentos e histórico só para administradoras; lembretes e financeiro só da própria pessoa.
+const express = require('express');
+const supabase = require('../supabase');
+const authMiddleware = require('../middleware/auth');
+const R = require('../colaborador-regras');
+
+const router = express.Router();
+router.use(authMiddleware);
+
+const falha = (res, e, msg) => {
+  console.error('[colaborador]', msg, e?.message || e);
+  res.status(500).json({ erro: msg });
+};
+const rota = (msg, fn) => async (req, res) => { try { await fn(req, res); } catch (e) { falha(res, e, msg); } };
+const ler = async q => { const { data, error } = await q; if (error) throw error; return data; };
+const dataValida = s => {
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(s || '') ? new Date(s + 'T00:00:00Z') : null;
+  return !!d && !isNaN(d) && d.toISOString().slice(0, 10) === s;
+};
+
+async function pessoa(id) {
+  const [u, f] = await Promise.all([
+    ler(supabase.from('usuarios').select('id, nome, email, papel, permissoes').eq('id', id).maybeSingle()),
+    ler(supabase.from('funcionarios').select('id, nome, cargo, telefone, email').eq('usuario_id', id).order('criado_em').limit(1))
+  ]);
+  if (!u) return null;
+  const func = f[0] || null;
+  const funcao = R.funcaoDe(u, func?.cargo);
+  return { id: u.id, nome: u.nome, email: u.email, papel: u.papel, permissoes: u.permissoes || {}, funcionario: func, funcao,
+    cargo: func?.cargo || (funcao === 'admin' ? 'Administradora' : ''), admin: funcao === 'admin', gestao: funcao === 'admin' || funcao === 'gestora' };
+}
+
+// req.eu = quem está conectado; req.alvo = de quem é o portal na tela.
+// "Ver como" (?como=<usuario>) é só para administradoras e só para leitura.
+router.use(async (req, res, next) => {
+  try {
+    req.eu = await pessoa(req.usuario.id);
+    if (!req.eu) return res.status(401).json({ erro: 'Usuário não encontrado' });
+    req.alvo = req.eu;
+    if (req.query.como && req.query.como !== req.eu.id) {
+      if (!req.eu.admin) return res.status(403).json({ erro: 'Sem permissão' });
+      if (req.method !== 'GET') return res.status(403).json({ erro: 'Em "Ver como" você só visualiza' });
+      req.alvo = await pessoa(req.query.como);
+      if (!req.alvo) return res.status(404).json({ erro: 'Pessoa não encontrada' });
+    }
+    next();
+  } catch (e) { falha(res, e, 'Não foi possível carregar o seu acesso'); }
+});
+const soGestao = (req, res, next) => req.eu.gestao ? next() : res.status(403).json({ erro: 'Acesso restrito à gestão' });
+const soAdmin = (req, res, next) => req.eu.admin ? next() : res.status(403).json({ erro: 'Acesso restrito à administradora' });
+
+async function registrar(req, tipo, entidade, entidadeId, descricao) {
+  const { error } = await supabase.from('historico').insert([{
+    id: 'h_' + Math.random().toString(36).slice(2, 10), tipo, entidade,
+    entidade_id: String(entidadeId || ''), descricao, usuario_nome: req.eu.nome
+  }]);
+  if (error) console.error('[colaborador] histórico:', error.message);
+}
+
+async function clientesComDocs() {
+  const [clientes, docs] = await Promise.all([
+    ler(supabase.from('clientes').select('id, nome').order('nome')),
+    ler(supabase.from('portal_novo_docs').select('chave, dados'))
+  ]);
+  const m = new Map(docs.map(d => [d.chave, d.dados]));
+  return clientes.map(c => ({ id: c.id, nome: c.nome, doc: m.get(c.id) || null }));
+}
+
+async function equipeAtiva() {
+  const [us, fs] = await Promise.all([
+    ler(supabase.from('usuarios').select('id, nome, papel').order('nome')),
+    ler(supabase.from('funcionarios').select('usuario_id, cargo, status'))
+  ]);
+  const m = new Map(fs.filter(f => f.usuario_id).map(f => [f.usuario_id, f]));
+  return us.filter(u => m.get(u.id)?.status !== 'inativo').map(u => {
+    const cargo = m.get(u.id)?.cargo || '', funcao = R.funcaoDe(u, cargo);
+    return { id: u.id, nome: u.nome, funcao, cargo: cargo || (funcao === 'admin' ? 'Administradora' : '') };
+  });
+}
+
+const DEM = 'id, titulo, descricao, cliente_id, responsavel_id, responsavel_nome, prazo, status, auto_chave, anexo_nome';
+
+// Todo mês, na última semana, a gestora de equipe recebe a demanda de contatar quem não agendou a reunião
+async function demandaDaReuniao(alvo) {
+  if (alvo.funcao !== 'gestora') return;
+  const hoje = R.hojeISO(), [a, m] = hoje.split('-').map(Number), prazo = R.isoDia(a, m, R.ultimoDia(a, m) - 6);
+  if (hoje < R.isoDia(a, m, R.ultimoDia(a, m) - 13)) return; // aparece uma semana antes do prazo
+  const { error } = await supabase.from('demandas_internas').upsert([{
+    id: 'di_' + Math.random().toString(36).slice(2, 10), auto_chave: 'reuniao-mensal:' + hoje.slice(0, 7),
+    titulo: 'Reunião de alinhamento mensal: contatar quem ainda não agendou',
+    descricao: 'Na última semana do mês acontece a reunião de alinhamento mensal (entrega da pauta do próximo mês). Entre em contato com os clientes que ainda não agendaram e marque o horário com eles.',
+    responsavel_id: alvo.id, responsavel_nome: alvo.nome, prazo, status: 'pendente', criado_por: alvo.id
+  }], { onConflict: 'auto_chave', ignoreDuplicates: true });
+  if (error) throw error;
+}
+
+// ---------- tudo o que a pessoa precisa ao abrir ----------
+router.get('/', rota('Não foi possível carregar o portal', async (req, res) => {
+  const { eu, alvo } = req, hoje = R.hojeISO();
+  if (alvo.id === eu.id) await demandaDaReuniao(alvo);
+  const [clientes, demandas, lembretes, equipe] = await Promise.all([
+    clientesComDocs(),
+    ler(supabase.from('demandas_internas').select(DEM).eq('responsavel_id', alvo.id).order('prazo')),
+    // lembretes são particulares: em "Ver como" não vão para a tela
+    alvo.id === eu.id ? ler(supabase.from('colab_lembretes').select('id, texto, data, concluido').eq('usuario_id', eu.id).order('data')) : [],
+    eu.gestao ? equipeAtiva() : []
+  ]);
+  res.json({
+    hoje, eu: { id: eu.id, nome: eu.nome, admin: eu.admin, gestao: eu.gestao }, alvo, prazo: R.prazoDaFuncao(alvo.funcao, hoje),
+    clientes: clientes.map(c => ({ id: c.id, nome: c.nome, ...R.resumoDoCliente(c.doc, hoje) })),
+    trabalho: R.trabalhoDaFuncao(alvo.funcao, clientes), demandas, lembretes, equipe
+  });
+}));
+
+// ---------- demandas ----------
+router.get('/demandas', soGestao, rota('Não foi possível carregar as demandas', async (req, res) => {
+  res.json(await ler(supabase.from('demandas_internas').select(DEM).order('prazo')));
+}));
+
+router.post('/demandas', soGestao, rota('Não foi possível criar a demanda', async (req, res) => {
+  const { titulo, descricao, cliente_id, responsavel_id, prazo } = req.body || {};
+  if (!titulo?.trim()) return res.status(400).json({ erro: 'Escreva a demanda' });
+  if (!dataValida(prazo)) return res.status(400).json({ erro: 'Informe o prazo' });
+  const resp = responsavel_id && await ler(supabase.from('usuarios').select('id, nome').eq('id', responsavel_id).maybeSingle());
+  if (!resp) return res.status(400).json({ erro: 'Escolha o responsável' });
+  const d = await ler(supabase.from('demandas_internas').insert([{
+    id: 'di_' + Math.random().toString(36).slice(2, 10), titulo: titulo.trim(),
+    descricao: descricao?.trim() || titulo.trim(), // a dashboard anterior mostra só a descrição
+    cliente_id: cliente_id || null, responsavel_id: resp.id, responsavel_nome: resp.nome, prazo, status: 'pendente', criado_por: req.eu.id
+  }]).select(DEM).single());
+  await registrar(req, 'criado', 'demanda_interna', d.id, `Criou a demanda "${d.titulo}" para ${resp.nome}`);
+  res.status(201).json(d);
+}));
+
+// Quem recebeu a demanda aceita e conclui
+router.patch('/demandas/:id', rota('Não foi possível atualizar a demanda', async (req, res) => {
+  const { status } = req.body || {};
+  if (!['aceita', 'concluida'].includes(status)) return res.status(400).json({ erro: 'Situação inválida' });
+  const [d] = await ler(supabase.from('demandas_internas').update({ status })
+    .eq('id', req.params.id).eq('responsavel_id', req.eu.id).select(DEM));
+  if (!d) return res.status(404).json({ erro: 'Demanda não encontrada' });
+  await registrar(req, 'atualizado', 'demanda_interna', d.id, `${status === 'concluida' ? 'Concluiu' : 'Aceitou'} a demanda "${d.titulo || d.descricao}"`);
+  res.json(d);
+}));
+
+router.delete('/demandas/:id', soGestao, rota('Não foi possível excluir a demanda', async (req, res) => {
+  const [d] = await ler(supabase.from('demandas_internas').delete().eq('id', req.params.id).select(DEM));
+  if (!d) return res.status(404).json({ erro: 'Demanda não encontrada' });
+  await registrar(req, 'excluido', 'demanda_interna', d.id, `Excluiu a demanda "${d.titulo || d.descricao}" de ${d.responsavel_nome || 'alguém'}`);
+  res.json({ ok: true });
+}));
+
+// Anexo de demanda criada na dashboard anterior (fica fora da lista por ser pesado)
+router.get('/demandas/:id/anexo', rota('Não foi possível abrir o anexo', async (req, res) => {
+  const d = await ler(supabase.from('demandas_internas').select('responsavel_id, anexo_nome, anexo_b64').eq('id', req.params.id).maybeSingle());
+  if (!d?.anexo_b64 || (!req.eu.gestao && d.responsavel_id !== req.eu.id)) return res.status(404).json({ erro: 'Anexo não encontrado' });
+  res.json({ nome: d.anexo_nome, dados: d.anexo_b64 });
+}));
+
+// ---------- lembretes ----------
+router.post('/lembretes', rota('Não foi possível salvar o lembrete', async (req, res) => {
+  const texto = String(req.body?.texto || '').trim();
+  if (!texto) return res.status(400).json({ erro: 'Escreva o lembrete' });
+  if (texto.length > 500) return res.status(400).json({ erro: 'O lembrete pode ter até 500 letras' });
+  const data = req.body.data || R.hojeISO();
+  if (!dataValida(data)) return res.status(400).json({ erro: 'Data inválida' });
+  res.status(201).json(await ler(supabase.from('colab_lembretes').insert([{ usuario_id: req.eu.id, texto, data }]).select('id, texto, data, concluido').single()));
+}));
+
+router.patch('/lembretes/:id', rota('Não foi possível salvar o lembrete', async (req, res) => {
+  const [l] = await ler(supabase.from('colab_lembretes').update({ concluido: !!req.body?.concluido })
+    .eq('id', req.params.id).eq('usuario_id', req.eu.id).select('id, texto, data, concluido'));
+  if (!l) return res.status(404).json({ erro: 'Lembrete não encontrado' });
+  res.json(l);
+}));
+
+// ---------- dashboard da gestão ----------
+router.get('/dashboard', soGestao, rota('Não foi possível carregar o Dashboard', async (req, res) => {
+  const hoje = R.hojeISO();
+  const [clientes, demandas] = await Promise.all([
+    clientesComDocs(),
+    ler(supabase.from('demandas').select('cliente_id, data, descricao, titulo, postado, status_id, status(nome), formatos(nome)'))
+  ]);
+  const nomeSit = { pend: 'Pendente', and: 'Em andamento', ok: 'Concluída', atr: 'Atrasada' };
+  res.json(clientes.map(c => ({
+    id: c.id, nome: c.nome,
+    itens: [
+      ...R.itensDoPainel(c.doc, hoje).map(i => ({ ...i, rotulo: nomeSit[i.sit] })),
+      // demandas lançadas na dashboard anterior continuam aparecendo
+      ...demandas.filter(d => d.cliente_id === c.id).map(d => {
+        const sit = d.postado || d.status_id === 's_concl' ? 'ok' : d.data < hoje ? 'atr' : d.status_id === 's2' ? 'pend' : 'and';
+        return { data: d.data, sit, rotulo: sit === 'ok' || sit === 'atr' ? nomeSit[sit] : d.status?.nome || nomeSit[sit],
+          titulo: [d.formatos?.nome, d.titulo || d.descricao].filter(Boolean).join(' · ') || 'Demanda' };
+      })
+    ].sort((a, b) => a.data.localeCompare(b.data))
+  })));
+}));
+
+// ---------- pagamentos por pauta ----------
+const PG = 'id, funcionario_id, cliente_id, tipo, quantidade, inicio, fim, valor, status, pago_em, clientes(nome), funcionarios(nome)';
+const nomeDoItem = p => ({
+  pauta: `Pauta · ${p.clientes?.nome || ''}`, trafego: `Tráfego pago · ${p.clientes?.nome || ''}`,
+  videos: `${p.quantidade} ${p.quantidade === 1 ? 'vídeo entregue' : 'vídeos entregues'}${p.clientes?.nome ? ' · ' + p.clientes.nome : ''}`,
+  fixo: 'Valor fixo', magic: 'Magic Number'
+})[p.tipo];
+const paraTela = p => ({ id: p.id, funcionario_id: p.funcionario_id, pessoa: p.funcionarios?.nome || '', tipo: p.tipo, item: nomeDoItem(p),
+  inicio: p.inicio, fim: p.fim, valor: Number(p.valor), status: p.status, pago_em: p.pago_em });
+
+// Meu financeiro: sempre da própria pessoa (ou de quem a administradora está vendo)
+router.get('/financeiro', rota('Não foi possível carregar o financeiro', async (req, res) => {
+  const f = req.alvo.funcionario;
+  if (!f) return res.json({ cadastrado: false, combinado: null, pagamentos: [] });
+  const [combinado, pagamentos] = await Promise.all([
+    ler(supabase.from('colab_valores').select('unidade, valor').eq('funcionario_id', f.id).maybeSingle()),
+    ler(supabase.from('colab_pagamentos').select(PG).eq('funcionario_id', f.id).order('inicio', { ascending: false }))
+  ]);
+  res.json({ cadastrado: true, combinado: combinado && { ...combinado, valor: Number(combinado.valor) }, pagamentos: pagamentos.map(paraTela) });
+}));
+
+router.get('/pagamentos', soAdmin, rota('Não foi possível carregar os pagamentos', async (req, res) => {
+  const [pagamentos, pessoas, valores] = await Promise.all([
+    ler(supabase.from('colab_pagamentos').select(PG).order('criado_em', { ascending: false })),
+    ler(supabase.from('funcionarios').select('id, nome, cargo, status').order('nome')),
+    ler(supabase.from('colab_valores').select('funcionario_id, unidade, valor'))
+  ]);
+  const v = new Map(valores.map(x => [x.funcionario_id, x]));
+  res.json({
+    pagamentos: pagamentos.map(paraTela),
+    pessoas: pessoas.filter(p => p.status !== 'inativo').map(p => ({ id: p.id, nome: p.nome, cargo: p.cargo || '', funcao: R.funcaoDe(null, p.cargo),
+      unidade: v.get(p.id)?.unidade || null, valor: v.has(p.id) ? Number(v.get(p.id).valor) : null }))
+  });
+}));
+
+router.put('/valores/:funcionarioId', soAdmin, rota('Não foi possível salvar o valor', async (req, res) => {
+  const { unidade } = req.body || {}, valor = Number(req.body?.valor);
+  if (!['pauta', 'vídeo', 'cliente', 'mês'].includes(unidade)) return res.status(400).json({ erro: 'Escolha como a pessoa recebe' });
+  if (!Number.isFinite(valor) || valor < 0) return res.status(400).json({ erro: 'Informe o valor' });
+  const f = await ler(supabase.from('funcionarios').select('nome').eq('id', req.params.funcionarioId).maybeSingle());
+  if (!f) return res.status(404).json({ erro: 'Pessoa não encontrada' });
+  await ler(supabase.from('colab_valores').upsert([{ funcionario_id: req.params.funcionarioId, unidade, valor, atualizado_em: new Date().toISOString() }]).select('funcionario_id'));
+  await registrar(req, 'atualizado', 'colab_valor', req.params.funcionarioId, `Alterou o valor combinado de ${f.nome}`);
+  res.json({ ok: true });
+}));
+
+router.post('/pagamentos', soAdmin, rota('Não foi possível lançar', async (req, res) => {
+  const { funcionario_id, cliente_id, tipo, inicio, fim } = req.body || {};
+  const valor = Number(req.body?.valor), quantidade = Number(req.body?.quantidade ?? 1);
+  if (!funcionario_id) return res.status(400).json({ erro: 'Escolha a pessoa' });
+  if (!['pauta', 'trafego', 'videos', 'fixo', 'magic'].includes(tipo)) return res.status(400).json({ erro: 'Escolha o que será pago' });
+  if (['pauta', 'trafego'].includes(tipo) && !cliente_id) return res.status(400).json({ erro: 'Escolha o cliente' });
+  if (!dataValida(inicio) || !dataValida(fim) || fim < inicio) return res.status(400).json({ erro: 'Confira o período' });
+  if (!Number.isFinite(valor) || valor <= 0) return res.status(400).json({ erro: 'Informe o valor' });
+  if (!Number.isInteger(quantidade) || quantidade < 1) return res.status(400).json({ erro: 'Confira a quantidade' });
+  const { data, error } = await supabase.from('colab_pagamentos').insert([{
+    funcionario_id, tipo, inicio, fim, valor, quantidade: tipo === 'videos' ? quantidade : 1,
+    cliente_id: ['fixo', 'magic'].includes(tipo) ? null : cliente_id || null,
+    status: tipo === 'magic' ? 'em_andamento' : 'a_receber', criado_por: req.eu.id
+  }]).select(PG).single();
+  if (error?.message?.includes('PAUTA_DUPLICADA')) return res.status(409).json({ erro: 'Bloqueado: esta pessoa já tem um lançamento igual neste período. A mesma pauta não pode ser paga duas vezes.' });
+  if (error) throw error;
+  const p = paraTela(data);
+  await registrar(req, 'criado', 'colab_pagamento', p.id, `Lançou: ${p.pessoa} · ${p.item}`);
+  res.status(201).json(p);
+}));
+
+// Cada passo só vale a partir do anterior, para um clique repetido não mudar a data de um pagamento já feito
+const PASSOS = { a_receber: 'em_andamento', pago: 'a_receber' };
+router.patch('/pagamentos/:id', soAdmin, rota('Não foi possível registrar', async (req, res) => {
+  const { status } = req.body || {};
+  if (!PASSOS[status]) return res.status(400).json({ erro: 'Situação inválida' });
+  const [d] = await ler(supabase.from('colab_pagamentos').update({ status, pago_em: status === 'pago' ? R.hojeISO() : null })
+    .eq('id', req.params.id).eq('status', PASSOS[status]).select(PG));
+  if (!d) return res.status(409).json({ erro: 'Este item já foi atualizado. Recarregue a página.' });
+  const p = paraTela(d);
+  await registrar(req, 'atualizado', 'colab_pagamento', p.id, `${status === 'pago' ? 'Marcou como pago' : 'Confirmou o Magic Number'}: ${p.pessoa} · ${p.item}`);
+  res.json(p);
+}));
+
+// Só o que ainda não foi pago pode ser retirado, e fica no Histórico
+router.delete('/pagamentos/:id', soAdmin, rota('Não foi possível excluir', async (req, res) => {
+  const [d] = await ler(supabase.from('colab_pagamentos').delete().eq('id', req.params.id).neq('status', 'pago').select(PG));
+  if (!d) return res.status(409).json({ erro: 'Um pagamento já feito não pode ser excluído.' });
+  const p = paraTela(d);
+  await registrar(req, 'excluido', 'colab_pagamento', p.id, `Excluiu o lançamento: ${p.pessoa} · ${p.item} · ${p.inicio} a ${p.fim}`);
+  res.json({ ok: true });
+}));
+
+router.get('/historico', soAdmin, rota('Não foi possível carregar o histórico', async (req, res) => {
+  res.json(await ler(supabase.from('historico').select('criado_em, usuario_nome, descricao').order('criado_em', { ascending: false }).limit(500)));
+}));
+
+module.exports = router;

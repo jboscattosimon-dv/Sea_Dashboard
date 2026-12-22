@@ -3840,6 +3840,7 @@ function canView(page) {
   const u = JSON.parse(localStorage.getItem('sea_usuario') || '{}');
   if (!u) return false;
   if (u.papel === 'admin') return true;
+  if (page === 'funcionarios_financeiro') return false; // pagamentos da equipe: só administradoras (o servidor também confere)
   const p = (u.permissoes || {})[page];
   const def = !_PERM_OFF_DEFAULT.includes(page);
   if (!p) return def;
@@ -5913,6 +5914,8 @@ function updateDarkToggle() {
 //  INIT
 // ═══════════════════════════════════════
 (async () => {
+  // A equipe agora trabalha em /colaborador. Esta dashboard continua abrindo por links diretos (/?page=..., ?demanda=..., ?onboarding=...)
+  if (localStorage.getItem('sea_token') && !location.search) { location.replace('/colaborador'); return; }
   initDarkMode();
   const token = localStorage.getItem('sea_token');
   let logado = false;

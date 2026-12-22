@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const supabase = require('../supabase');
 const auth = require('../middleware/auth');
+const admin = require('../middleware/admin');
 
 router.use(auth);
 
@@ -100,10 +101,10 @@ router.delete('/:id', async (req, res) => {
 });
 
 // ============================================================
-// FINANCEIRO (salário + pagamentos)
+// FINANCEIRO (salário + pagamentos): só administradoras, conferido no servidor
 // ============================================================
 
-router.get('/:funcionarioId/financeiro', async (req, res) => {
+router.get('/:funcionarioId/financeiro', admin, async (req, res) => {
   const { funcionarioId } = req.params;
 
   const { data: fin, error: finErr } = await supabase
@@ -128,7 +129,7 @@ router.get('/:funcionarioId/financeiro', async (req, res) => {
   res.json({ financeiro: fin || null, pagamentos: pags || [] });
 });
 
-router.post('/:funcionarioId/financeiro', async (req, res) => {
+router.post('/:funcionarioId/financeiro', admin, async (req, res) => {
   const { funcionarioId } = req.params;
   const { valor_salario, dia_pagamento, observacoes } = req.body;
 
@@ -169,7 +170,7 @@ router.post('/:funcionarioId/financeiro', async (req, res) => {
   res.json(data);
 });
 
-router.get('/:funcionarioId/pagamentos', async (req, res) => {
+router.get('/:funcionarioId/pagamentos', admin, async (req, res) => {
   const { funcionarioId } = req.params;
   const { ano } = req.query;
 
@@ -195,7 +196,7 @@ async function uploadAnexoPagamento(funcionarioId, base64, nome, tipo) {
   return { url: urlData.publicUrl, storagePath };
 }
 
-router.post('/:funcionarioId/pagamentos', async (req, res) => {
+router.post('/:funcionarioId/pagamentos', admin, async (req, res) => {
   const { funcionarioId } = req.params;
   const { competencia, valor, status, data_pagamento, forma_pagamento, observacao, anexo_b64, anexo_nome, anexo_tipo } = req.body;
 
@@ -231,7 +232,7 @@ router.post('/:funcionarioId/pagamentos', async (req, res) => {
   res.status(201).json(data);
 });
 
-router.patch('/pagamentos/:pagamentoId', async (req, res) => {
+router.patch('/pagamentos/:pagamentoId', admin, async (req, res) => {
   const { pagamentoId } = req.params;
   const { status, data_pagamento, forma_pagamento, observacao, valor, competencia, anexo_b64, anexo_nome, anexo_tipo } = req.body;
 
@@ -268,7 +269,7 @@ router.patch('/pagamentos/:pagamentoId', async (req, res) => {
   res.json(data);
 });
 
-router.delete('/pagamentos/:pagamentoId', async (req, res) => {
+router.delete('/pagamentos/:pagamentoId', admin, async (req, res) => {
   const { pagamentoId } = req.params;
 
   const { data: pag } = await supabase.from('funcionarios_pagamentos').select('anexo_storage_path').eq('id', pagamentoId).single();
