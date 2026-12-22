@@ -1164,9 +1164,51 @@ tbody tr[onclick]:hover { background: #F7F4EE; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 </head>
-<body>
+<body class="na-entrada">
 
-<!-- LOGIN SCREEN -->
+<!-- TELA DE ENTRADA: duas portas (cliente e equipe), cada pessoa com o próprio e-mail e senha.
+     Nunca mostrar lista de nomes aqui: um cliente não pode ver o nome de outro. -->
+<div id="entrada">
+  <div class="ent-caixa">
+    <img class="ent-logo" src="/logo-sea.png" alt="SEA Agência de Marketing">
+    <section id="entEscolha">
+      <h1>Bem-vindo à SEA</h1>
+      <p class="ent-sub">Escolha como você quer entrar.</p>
+      <div class="ent-portas">
+        <button type="button" onclick="entradaAbrir('cliente')"><b>Portal do cliente</b><span>Calendário de conteúdos, prazos, tráfego pago, SEA School, financeiro e perfil.</span><i>Sou cliente →</i></button>
+        <button type="button" onclick="entradaAbrir('equipe')"><b>Portal do colaborador</b><span>Dashboard, portal dos clientes, demandas, treinamentos e financeiro.</span><i>Sou da equipe SEA →</i></button>
+      </div>
+    </section>
+    <form id="entForm" class="ent-cartao" hidden onsubmit="entradaEnviar(event)">
+      <h1 id="entTitulo"></h1>
+      <div class="ent-aviso" id="entErro" role="alert" hidden></div>
+      <div><label for="entEmail">E-mail</label>
+        <input id="entEmail" name="email" type="email" autocomplete="username" placeholder="seuemail@exemplo.com" required></div>
+      <div><label for="entSenha">Senha</label>
+        <div class="ent-senha"><input id="entSenha" name="senha" type="password" autocomplete="current-password" placeholder="Sua senha" required>
+        <button type="button" id="entVer" aria-label="Mostrar senha" onclick="entradaVerSenha()">Ver</button></div></div>
+      <button type="button" class="ent-link ent-dir" onclick="entradaEsqueci()">Esqueci minha senha</button>
+      <button type="submit" class="ent-entrar" id="entBotao"><span>Entrar</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      <button type="button" class="ent-link" onclick="entradaVoltar()">← Voltar</button>
+    </form>
+    <form id="entEsqueci" class="ent-cartao" hidden onsubmit="entradaEnviarLink(event)">
+      <h1>Esqueci minha senha</h1>
+      <div id="entEsqEquipe">
+        <p>Informe o seu e-mail. Se ele estiver cadastrado, enviaremos um link para você criar uma nova senha.</p>
+        <label for="entEsqEmail">E-mail</label>
+        <input id="entEsqEmail" type="email" autocomplete="username" placeholder="seuemail@exemplo.com">
+      </div>
+      <p id="entEsqCliente">Fale com a equipe SEA pelo WhatsApp para receber uma nova senha.</p>
+      <div class="ent-aviso" id="entEsqMsg" role="status" hidden></div>
+      <button type="submit" class="ent-entrar" id="entEsqBotao"><span>Enviar link</span></button>
+      <a class="ent-entrar" id="entEsqZap" target="_blank" rel="noopener" href="https://wa.me/5546999724929?text=Ol%C3%A1!%20Esqueci%20a%20senha%20do%20Portal%20do%20Cliente%20SEA.">Chamar no WhatsApp</a>
+      <button type="button" class="ent-link" onclick="entradaAbrir(entradaTipo, true)">← Voltar</button>
+    </form>
+  </div>
+</div>
+
+<!-- LOGIN ANTIGO: inativo, guardado aqui sem aparecer (substituído por #entrada) -->
+<template id="loginAntigo">
 <div id="loginScreen" style="
   position:fixed;inset:0;z-index:9999;
   display:flex;align-items:center;justify-content:center;
@@ -1215,6 +1257,7 @@ tbody tr[onclick]:hover { background: #F7F4EE; }
     </div>
   </div>
 </div>
+</template>
 
 <!-- SIDEBAR OVERLAY -->
 <div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
@@ -2110,10 +2153,125 @@ function doLogout() {
   localStorage.removeItem('sea_token');
   localStorage.removeItem('sea_usuario');
   closeSidebar();
-  document.getElementById('loginScreen').style.display = 'flex';
-  document.getElementById('loginEmail').value = '';
-  document.getElementById('loginSenha').value = '';
+  // não deixa nomes de clientes guardados no aparelho depois de sair
+  ['clients', 'demands', 'statuses', 'formats', 'seeded'].forEach(k => localStorage.removeItem('sea_' + k));
+  // recarrega para limpar também o que já estava desenhado na tela
+  location.href = '/';
 }
+
+// ── Tela de entrada (cliente e equipe) ────────────────────────────────
+let entradaTipo = 'cliente';
+
+function entradaMostrar(id) {
+  ['entEscolha', 'entForm', 'entEsqueci'].forEach(x => { document.getElementById(x).hidden = x !== id; });
+}
+
+function entradaAviso(id, texto, ok) {
+  const el = document.getElementById(id);
+  el.textContent = texto || '';
+  el.classList.toggle('ok', !!ok);
+  el.hidden = !texto;
+}
+
+// semAtalho: mostra o formulário mesmo que o cliente já esteja conectado neste aparelho
+function entradaAbrir(tipo, semAtalho) {
+  if (tipo === 'cliente' && !semAtalho && localStorage.getItem('portal_token')) {
+    location.href = '/portal-novo?cliente';
+    return;
+  }
+  entradaTipo = tipo;
+  document.getElementById('entTitulo').textContent = tipo === 'cliente' ? 'Entrar no portal do cliente' : 'Entrar no portal do colaborador';
+  entradaAviso('entErro', '');
+  entradaMostrar('entForm');
+  document.getElementById('entEmail').focus();
+}
+
+function entradaVoltar() {
+  document.getElementById('entSenha').value = '';
+  entradaMostrar('entEscolha');
+}
+
+function entradaVerSenha() {
+  const campo = document.getElementById('entSenha'), btn = document.getElementById('entVer');
+  const mostrar = campo.type === 'password';
+  campo.type = mostrar ? 'text' : 'password';
+  btn.textContent = mostrar ? 'Ocultar' : 'Ver';
+  btn.setAttribute('aria-label', mostrar ? 'Ocultar senha' : 'Mostrar senha');
+}
+
+function entradaOcupado(id, texto, ocupado) {
+  const btn = document.getElementById(id);
+  btn.disabled = ocupado;
+  btn.querySelector('span').textContent = texto;
+}
+
+async function entradaEnviar(ev) {
+  ev.preventDefault();
+  const cliente = entradaTipo === 'cliente';
+  const email = document.getElementById('entEmail').value.trim();
+  const senha = document.getElementById('entSenha').value;
+  entradaAviso('entErro', '');
+  entradaOcupado('entBotao', 'Entrando…', true);
+  try {
+    const res = await fetch(API_URL + (cliente ? '/portal/auth/login' : '/auth/login'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, senha })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      entradaAviso('entErro', res.status === 401 ? 'E-mail ou senha incorretos.' : (data.erro || 'Não foi possível entrar.'));
+      return;
+    }
+    if (cliente) {
+      localStorage.setItem('portal_token', data.token);
+      location.href = '/portal-novo?cliente';
+      return;
+    }
+    localStorage.setItem('sea_token', data.token);
+    localStorage.setItem('sea_usuario', JSON.stringify(data.usuario));
+    // abre a dashboard pelo mesmo caminho de quem já está conectado (respeita links diretos)
+    const url = new URL(location.href);
+    url.searchParams.delete('entrar');
+    location.replace(url);
+  } catch (e) {
+    entradaAviso('entErro', 'Sem conexão com o servidor. Tente de novo em instantes.');
+  } finally {
+    entradaOcupado('entBotao', 'Entrar', false);
+  }
+}
+
+function entradaEsqueci() {
+  const equipe = entradaTipo === 'equipe';
+  document.getElementById('entEsqEquipe').hidden = !equipe;
+  document.getElementById('entEsqBotao').hidden = !equipe;
+  document.getElementById('entEsqCliente').hidden = equipe;
+  document.getElementById('entEsqZap').hidden = equipe;
+  document.getElementById('entEsqEmail').value = document.getElementById('entEmail').value;
+  entradaAviso('entEsqMsg', '');
+  entradaMostrar('entEsqueci');
+}
+
+async function entradaEnviarLink(ev) {
+  ev.preventDefault();
+  const email = document.getElementById('entEsqEmail').value.trim();
+  if (entradaTipo !== 'equipe') return;
+  if (!email) { entradaAviso('entEsqMsg', 'Informe o seu e-mail.'); return; }
+  entradaOcupado('entEsqBotao', 'Enviando…', true);
+  try {
+    const res = await fetch(API_URL + '/auth/esqueci-senha', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email })
+    });
+    const data = await res.json();
+    entradaAviso('entEsqMsg', data.mensagem || data.erro || 'Não foi possível enviar.', res.ok);
+  } catch (e) {
+    entradaAviso('entEsqMsg', 'Sem conexão com o servidor. Tente de novo em instantes.');
+  } finally {
+    entradaOcupado('entEsqBotao', 'Enviar link', false);
+  }
+}
+
+// Login antigo (inativo): só funciona se o conteúdo de #loginAntigo voltar para a página
 
 async function doLogin() {
   const email = document.getElementById('loginEmail').value;
@@ -3692,6 +3850,7 @@ function canEdit(page) {
   const u = JSON.parse(localStorage.getItem('sea_usuario') || '{}');
   if (!u) return false;
   if (u.papel === 'admin') return true;
+  if (page === 'users') return false; // contas da equipe: só administradores (o servidor também confere)
   const p = (u.permissoes || {})[page];
   const def = !_PERM_OFF_DEFAULT.includes(page);
   if (!p) return def;
@@ -5761,7 +5920,7 @@ function updateDarkToggle() {
     try {
       await loadFromAPI();
       applyPermissions();
-      document.getElementById('loginScreen').style.display = 'none';
+      document.body.classList.remove('na-entrada');
       logado = true;
     } catch(e) {
       localStorage.removeItem('sea_token');
@@ -5780,6 +5939,10 @@ function updateDarkToggle() {
   // Depois de tudo inicializado, restaura pagina/demanda da URL por ultimo,
   // senao os builds acima (ex: buildHeaderActions('dashboard')) sobrescreviam
   if (logado) restaurarEstadoDaURL();
+  else {
+    const entrar = new URLSearchParams(location.search).get('entrar');
+    if (entrar === 'cliente' || entrar === 'equipe') entradaAbrir(entrar, true);
+  }
 })();
 
 // Link direto pra uma demanda (?demanda=ID) — usado pra compartilhar entre a equipe
@@ -8513,7 +8676,50 @@ footer b, footer strong, footer a { color:var(--sea-sand) !important; }
 .modal-overlay { background:rgba(4,9,20,.6) !important; }
 .modal .form-label, .table-wrap .form-label { color:var(--sea-mut) !important; }
 
-/* login: cartão claro com a logo azul */
+/* tela de entrada (cliente e equipe). Enquanto ela está aberta, a dashboard fica escondida de verdade, não só coberta */
+body:not(.na-entrada) #entrada { display:none; }
+body.na-entrada { overflow:hidden; }
+body.na-entrada > *:not(#entrada) { visibility:hidden !important; }
+#entrada { position:fixed; inset:0; z-index:9999; overflow-y:auto; display:grid; padding:28px 16px; color:var(--sea-on); font-size:15px; line-height:1.55;
+  background:radial-gradient(900px 600px at 85% -10%,rgba(220,182,142,.16),transparent 60%),radial-gradient(700px 500px at 0% 110%,rgba(40,70,130,.35),transparent 60%),var(--sea-bg); }
+#entrada [hidden] { display:none !important; }
+#entrada button, #entrada input { font-size:inherit; }
+#entrada button { cursor:pointer; }
+.ent-caixa { width:min(100%,860px); margin:auto; text-align:center; }
+.ent-logo { width:170px; margin:0 auto 30px; display:block; }
+#entEscolha h1 { font-size:28px; font-weight:500 !important; margin-bottom:6px; }
+.ent-sub { color:#c7cedb; margin-bottom:26px; }
+.ent-portas { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); gap:16px; }
+.ent-portas button { background:#0e1a31; border:1px solid var(--sea-line); border-radius:18px; padding:26px; color:var(--sea-on); text-align:left; display:grid; gap:8px; align-content:start; transition:border-color .15s,transform .15s; }
+.ent-portas button:hover { border-color:var(--sea-sand); transform:translateY(-2px); }
+.ent-portas b { font-size:19px; font-weight:600; }
+.ent-portas span { color:#c7cedb; font-size:14px; }
+.ent-portas i { font-style:normal; font-family:Montserrat,system-ui,sans-serif; color:var(--sea-sand); font-size:13px; font-weight:600; margin-top:6px; }
+.ent-cartao { width:min(100%,420px); margin:0 auto; background:#0e1a31; border:1px solid var(--sea-line); border-radius:18px; padding:26px; text-align:left; display:grid; gap:14px; }
+.ent-cartao h1 { font-size:20px; }
+.ent-cartao p { color:#c7cedb; font-size:14px; margin-bottom:12px; }
+.ent-cartao label { display:block; font-size:13px; font-weight:600; color:#c7cedb; margin-bottom:6px; }
+#entrada input { width:100%; background:#fff; color:var(--sea-ink); border:1.5px solid #c6cbd6; border-radius:10px; padding:10px 12px; min-height:46px; font-size:16px; color-scheme:light; }
+.ent-senha { position:relative; }
+#entrada .ent-senha input { padding-right:78px; }
+.ent-senha button { position:absolute; right:4px; top:1px; border:0; background:none; color:#4a5570; min-width:44px; min-height:44px; padding:0 8px; font-weight:600; }
+#entrada .ent-senha button { font-size:13px; }
+#entrada .ent-link { background:none; border:0; color:var(--sea-sand); text-decoration:underline; padding:0; min-height:40px; justify-self:start; font-size:14px; }
+#entrada .ent-dir { justify-self:end; font-size:13px; margin:-6px 0; }
+.ent-aviso { background:#f9e3df; color:#a32a1c; border-radius:10px; padding:10px 12px; font-size:13.5px; font-weight:600; }
+.ent-aviso.ok { background:#d6ebdf; color:#07452a; }
+.ent-entrar { position:relative; overflow:hidden; border:0; border-radius:14px; min-height:54px; background:linear-gradient(135deg,#f0d3b0 0%,#dcb68e 45%,#b08a5f 100%); color:#14110d; font-weight:700; letter-spacing:.04em; text-decoration:none;
+  display:flex; align-items:center; justify-content:center; gap:10px; box-shadow:0 10px 24px rgba(220,182,142,.22),inset 0 1px 0 rgba(255,255,255,.45); transition:transform .15s,box-shadow .15s; }
+.ent-entrar:hover { transform:translateY(-1px); box-shadow:0 14px 30px rgba(220,182,142,.32),inset 0 1px 0 rgba(255,255,255,.45); }
+.ent-entrar:active { transform:translateY(1px); }
+.ent-entrar::after { content:""; position:absolute; inset:0; background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.35) 50%,transparent 70%); transform:translateX(-100%); transition:transform .6s; }
+.ent-entrar:hover::after { transform:translateX(100%); }
+.ent-entrar svg { width:18px; height:18px; transition:transform .15s; }
+.ent-entrar:hover svg { transform:translateX(3px); }
+.ent-entrar[disabled] { opacity:.8; cursor:wait !important; }
+@media (prefers-reduced-motion:reduce) { #entrada * { transition:none !important; } }
+
+/* login antigo (inativo): cartão claro com a logo azul */
 #loginScreen { background:radial-gradient(900px 500px at 92% -10%,rgba(220,182,142,.13),transparent 60%) no-repeat,var(--sea-bg) !important; padding:20px; }
 #loginScreen > div { background:#fff; border-radius:18px; padding:34px 28px 28px !important; box-shadow:0 20px 60px rgba(0,0,0,.35);
   --text:var(--sea-ink); --muted:var(--sea-mut); --border:#c6cbd6; --surface:#fff; --surface2:#e9ebf0; color:var(--sea-ink); }
