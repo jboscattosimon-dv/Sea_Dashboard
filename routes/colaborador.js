@@ -7,6 +7,8 @@ const express = require('express');
 const supabase = require('../supabase');
 const authMiddleware = require('../middleware/auth');
 const R = require('../colaborador-regras');
+const P = require('../portal-novo-regras');
+const PN = require('./portal-novo');
 
 const router = express.Router();
 router.use(authMiddleware);
@@ -62,12 +64,10 @@ async function registrar(req, tipo, entidade, entidadeId, descricao) {
 }
 
 async function clientesComDocs() {
-  const [clientes, docs] = await Promise.all([
-    ler(supabase.from('clientes').select('id, nome').order('nome')),
-    ler(supabase.from('portal_novo_docs').select('chave, dados'))
-  ]);
-  const m = new Map(docs.map(d => [d.chave, d.dados]));
-  return clientes.map(c => ({ id: c.id, nome: c.nome, doc: m.get(c.id) || null }));
+  const clientes = await ler(supabase.from('clientes').select('id, nome').order('nome'));
+  // só os documentos dos clientes: na mesma tabela ficam dados reservados da administradora
+  const docs = await PN.lerPortais(clientes.map(c => c.id));
+  return clientes.map(c => ({ id: c.id, nome: c.nome, doc: docs[c.id]?.dados || null }));
 }
 
 async function equipeAtiva() {
@@ -98,6 +98,17 @@ async function demandaDaReuniao(alvo) {
   if (error) throw error;
 }
 
+// Reuniões mensais que os clientes marcaram no portal, e quem ainda não marcou a deste mês
+async function reunioesMensais(clientes, hoje) {
+  const h = (await PN.lerDocs([PN.AGENDA]))[PN.AGENDA]?.dados.h || [], nome = new Map(clientes.map(c => [c.id, c.nome]));
+  const marcadas = h.filter(x => nome.has(x.c));
+  const jaMarcou = new Set(marcadas.filter(x => x.d.slice(0, 7) === hoje.slice(0, 7)).map(x => x.c));
+  return {
+    marcadas: marcadas.filter(x => x.d >= hoje).map(x => ({ data: x.d, hora: x.h, cliente: nome.get(x.c), confirmada: !!x.ok, link: x.lk || '' })),
+    faltam: clientes.filter(c => !jaMarcou.has(c.id)).map(c => c.nome)
+  };
+}
+
 // ---------- tudo o que a pessoa precisa ao abrir ----------
 router.get('/', rota('Não foi possível carregar o portal', async (req, res) => {
   const { eu, alvo } = req, hoje = R.hojeISO();
@@ -112,7 +123,7 @@ router.get('/', rota('Não foi possível carregar o portal', async (req, res) =>
   res.json({
     hoje, eu: { id: eu.id, nome: eu.nome, admin: eu.admin, gestao: eu.gestao }, alvo, prazo: R.prazoDaFuncao(alvo.funcao, hoje),
     clientes: clientes.map(c => ({ id: c.id, nome: c.nome, ...R.resumoDoCliente(c.doc, hoje) })),
-    trabalho: R.trabalhoDaFuncao(alvo.funcao, clientes), demandas, lembretes, equipe
+    trabalho: R.trabalhoDaFuncao(alvo.funcao, clientes), demandas, lembretes, equipe, reunioes: await reunioesMensais(clientes, hoje)
   });
 }));
 
@@ -136,6 +147,19 @@ router.post('/demandas', soGestao, rota('Não foi possível criar a demanda', as
   res.status(201).json(d);
 }));
 
+// Demanda automática da reestruturação de perfil: concluir aqui marca a etapa no portal do cliente
+async function concluirReestruturacao(d, quem) {
+  const m = /^reestruturacao:(.+):([^:]+):([135])$/.exec(d.auto_chave || '');
+  if (!m) return;
+  const hoje = R.hojeISO(), etapa = +m[3] - 1;
+  const r = await PN.alterarDoc(m[1], quem, (doc, existe) => {
+    if (!existe || !doc.rz?.d || (doc.rz.brf || 'inicio') !== m[2] || doc.rz.d[etapa]) return { igual: true };
+    doc.rz.d[etapa] = hoje;
+    P.avancarReestruturacao(doc, hoje);
+  }, PN.lerPortais);
+  if (r.versao) await PN.demandasDaReestruturacao(m[1], r.dados);
+}
+
 // Quem recebeu a demanda aceita e conclui
 router.patch('/demandas/:id', rota('Não foi possível atualizar a demanda', async (req, res) => {
   const { status } = req.body || {};
@@ -144,6 +168,7 @@ router.patch('/demandas/:id', rota('Não foi possível atualizar a demanda', asy
     .eq('id', req.params.id).eq('responsavel_id', req.eu.id).select(DEM));
   if (!d) return res.status(404).json({ erro: 'Demanda não encontrada' });
   await registrar(req, 'atualizado', 'demanda_interna', d.id, `${status === 'concluida' ? 'Concluiu' : 'Aceitou'} a demanda "${d.titulo || d.descricao}"`);
+  if (status === 'concluida') await concluirReestruturacao(d, req.eu.nome);
   res.json(d);
 }));
 

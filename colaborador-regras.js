@@ -40,27 +40,34 @@ function prazoDaFuncao(funcao, hoje) {
 const lista = x => (Array.isArray(x) ? x : []);
 const tem = x => lista(x).length > 0;
 
-// Qual etapa do cliente (0 textos, 1 gravação, 2 entregas) está pendente neste cartão
-function etapaDoCliente(c) {
-  if (c.rasc || c.aj) return null;
-  if (c.pfl) return c.l === 'p3' && tem(c.eq) ? 2 : null;
+// Qual etapa do cliente (0 textos, 1 gravação, 2 entregas) está pendente neste cartão.
+// Quadros: calendário, 'pf' (reestruturação de perfil) e 'tf' (tráfego, que não passa por aprovação do cliente).
+function etapaDoCliente(c, quadro) {
+  if (c.rasc || c.arq || c.aj || quadro === 'tf') return null;
+  if (quadro === 'pf') return !c.apv && (tem(c.eq) || (/^q[12]$/.test(c.l) && String(c.txt || '').trim())) ? 2 : null;
   if (c.l === 'ra') return 0;
   if (c.l === 'rg') return tem(c.cl) ? null : 1;
   if (c.l === 're') return tem(c.eq) ? 2 : null;
   if (c.l === 'pa') return tem(c.eq) ? 2 : c.tok ? null : 0;
   return null;
 }
-function atrasado(doc, c, dia) {
+// Quantos meses à frente de hoje está a postagem (os prazos do mês valem para a pauta do mês seguinte)
+const mesesAdiante = (pdt, hoje) => (+pdt.slice(0, 4) - +hoje.slice(0, 4)) * 12 + +pdt.slice(5, 7) - +hoje.slice(5, 7);
+function atrasado(doc, c, hoje) {
   const e = etapaDoCliente(c), s = e == null ? null : lista(doc.st)[e];
-  return !c.pfl && !!s && dia > s.f;
+  if (!s || !c.pdt) return false;
+  if (c.l === 're') return c.pdt < hoje; // vídeo editado sai uma semana antes: atrasa só no dia da postagem
+  const m = mesesAdiante(c.pdt, hoje);
+  return m < 1 || (m === 1 && +hoje.slice(8, 10) > s.f);
 }
 
 // Resumo de um cliente para a lista "Portal dos clientes"
 function resumoDoCliente(doc, hoje) {
   if (!doc) return { situacao: 'novo', itens: [] };
-  const dia = +hoje.slice(8, 10), cs = lista(doc.cs);
+  const dia = +hoje.slice(8, 10), cs = lista(doc.cs).filter(c => !c.arq);
   const n = [0, 1, 2].map(i => cs.filter(c => etapaDoCliente(c) === i).length);
-  const alt = cs.filter(c => c.aj && !c.rasc).length, tarde = cs.filter(c => atrasado(doc, c, dia)).length;
+  n[2] += lista(doc.pf?.cs).filter(c => etapaDoCliente(c, 'pf') === 2).length;
+  const alt = cs.filter(c => c.aj && !c.rasc).length, tarde = cs.filter(c => atrasado(doc, c, hoje)).length;
   const pl = (q, um, varios) => q ? [`${q} ${q === 1 ? um : varios}`] : [];
   return {
     situacao: tarde ? 'fora' : lista(doc.st).some(s => dia >= s.i && dia <= s.f) ? 'aberto' : 'encerrado',
@@ -80,20 +87,25 @@ function trabalhoDaFuncao(funcao, clientes) {
   for (const { nome, doc } of clientes) {
     if (!doc) continue;
     const it = (alvo, c, obs) => alvo.push(`${nome}: ${c.tp || 'Conteúdo'} "${c.t || 'sem título'}"${obs ? ', ' + obs : ''}`);
-    const quadro = [doc.cs, doc.pf?.cs, doc.tf?.cs].map(lista);
+    const quadro = [doc.cs, doc.pf?.cs, doc.tf?.cs].map(q => lista(q).filter(c => !c.arq));
     const [cal, perfil, trafego] = quadro;
     const arquivos = c => `${c.cl.length} ${c.cl.length === 1 ? 'arquivo' : 'arquivos'}`;
     if (funcao === 'copywriter') {
       cal.filter(c => c.rasc).forEach(c => it(r.entregas, c, 'terminar o texto e liberar'));
       cal.filter(c => !c.rasc && c.aj && (c.l === 'ra' || (c.l === 'pa' && !tem(c.eq)))).forEach(c => it(r.alteracoes, c));
+      perfil.filter(c => !c.rasc && c.aj && c.l === 'q1').forEach(c => it(r.alteracoes, c));
     } else if (funcao === 'designer') {
       cal.filter(c => !c.rasc && !c.aj && c.l === 'pa' && c.tok && !tem(c.eq)).forEach(c => it(r.entregas, c, 'texto aprovado'));
-      [...perfil, ...trafego].filter(c => !c.rasc && !c.aj && c.l === 'p2').forEach(c => it(r.entregas, c));
+      // o visual do perfil começa depois que o cliente aprova o projeto
+      if (doc.rz?.d?.[1]) perfil.filter(c => !c.rasc && !c.aj && !c.apv && c.l !== 'q1' && !tem(c.eq)).forEach(c => it(r.entregas, c, 'parte visual'));
+      trafego.filter(c => !c.rasc && !c.aj && c.l === 'p3' && !tem(c.eq)).forEach(c => it(r.entregas, c));
       cal.filter(c => !c.rasc && c.aj && c.l === 'pa' && tem(c.eq)).forEach(c => it(r.alteracoes, c));
-      [...perfil, ...trafego].filter(c => !c.rasc && c.aj).forEach(c => it(r.alteracoes, c));
+      perfil.filter(c => !c.rasc && c.aj && c.l !== 'q1').forEach(c => it(r.alteracoes, c));
+      trafego.filter(c => !c.rasc && c.aj && c.l === 'p3').forEach(c => it(r.alteracoes, c));
       cal.filter(c => !c.rasc && c.l === 'pa' && tem(c.cl) && !tem(c.eq)).forEach(c => it(r.material, c, arquivos(c)));
     } else if (funcao === 'editor') {
       cal.filter(c => !c.rasc && !c.aj && ((c.l === 'rg' && tem(c.cl)) || (c.l === 're' && !tem(c.eq)))).forEach(c => it(r.entregas, c, 'editar o vídeo'));
+      trafego.filter(c => !c.rasc && !c.aj && c.l === 'p5' && tem(c.cl) && !tem(c.eq)).forEach(c => it(r.entregas, c, 'editar o criativo'));
       cal.filter(c => !c.rasc && c.aj && (c.l === 're' || c.l === 'rg')).forEach(c => it(r.alteracoes, c));
       cal.filter(c => !c.rasc && c.l === 'rg' && tem(c.cl)).forEach(c => it(r.material, c, arquivos(c)));
     } else if (funcao === 'gestora') {
@@ -108,15 +120,13 @@ function trabalhoDaFuncao(funcao, clientes) {
   return r;
 }
 
-// Itens do Dashboard da gestão. O dia do cartão vale para o mês seguinte até ele ser
-// postado, como em quando() no portal do cliente.
+// Itens do Dashboard da gestão, pela data da postagem de cada cartão
 function itensDoPainel(doc, hoje) {
   if (!doc) return [];
-  const [a, m, dia] = hoje.split('-').map(Number);
-  return lista(doc.cs).map(c => {
-    const tarde = atrasado(doc, c, dia);
+  return lista(doc.cs).filter(c => c.pdt && !c.arq).map(c => {
+    const tarde = atrasado(doc, c, hoje);
     const sit = c.l === 'po' ? 'ok' : tarde ? 'atr' : c.rasc ? 'pend' : (c.l === 're' || c.l === 'ok' || c.aj || c.tok || tem(c.cl) || tem(c.eq)) ? 'and' : 'pend';
-    return { data: isoDia(a, m + (c.l === 'po' ? 0 : 1), +c.post || 1), titulo: `${c.tp || 'Conteúdo'} "${c.t || 'sem título'}"`, sit };
+    return { data: c.pdt, titulo: `${c.tp || 'Conteúdo'} "${c.t || 'sem título'}"`, sit };
   });
 }
 
