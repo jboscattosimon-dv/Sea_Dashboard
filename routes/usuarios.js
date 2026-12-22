@@ -2,6 +2,7 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const supabase = require('../supabase');
 const authMiddleware = require('../middleware/auth');
+const adminMiddleware = require('../middleware/admin');
 const router = express.Router();
 
 router.use(authMiddleware);
@@ -24,7 +25,7 @@ router.get('/:id', async (req, res) => {
   res.json(data);
 });
 
-router.put('/:id', async (req, res) => {
+router.put('/:id', adminMiddleware, async (req, res) => {
   const { nome, email, papel, senha, permissoes } = req.body;
   const updates = {};
   if (permissoes !== undefined) updates.permissoes = permissoes;
@@ -43,7 +44,7 @@ router.put('/:id', async (req, res) => {
   res.json(data);
 });
 
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', adminMiddleware, async (req, res) => {
   const { error } = await supabase.from('usuarios').delete().eq('id', req.params.id);
   if (error) return res.status(400).json({ erro: error.message });
   res.json({ mensagem: 'Usuário excluído' });

@@ -3850,6 +3850,7 @@ function canEdit(page) {
   const u = JSON.parse(localStorage.getItem('sea_usuario') || '{}');
   if (!u) return false;
   if (u.papel === 'admin') return true;
+  if (page === 'users') return false; // contas da equipe: só administradores (o servidor também confere)
   const p = (u.permissoes || {})[page];
   const def = !_PERM_OFF_DEFAULT.includes(page);
   if (!p) return def;
