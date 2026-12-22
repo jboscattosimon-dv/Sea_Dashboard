@@ -116,6 +116,7 @@ function paraEquipe(dados, admin, gestao = false) {
   INTERNO.forEach(k => delete d[k]);
   QUADROS.forEach(([k]) => lista(quadro(d, k)?.cs).forEach(c => delete c.hi));
   if (!admin) FINANCEIRO.forEach(k => delete d[k]);
+  if (!gestao && !admin) delete d.cxr; // pedido de cancelamento do contrato
   // adm: nível da nota (1 só a administradora, 2 só a gestão), só para a tela mostrar a etiqueta; não é guardado
   if (Array.isArray(d.nt)) d.nt = d.nt.filter(n => recebeNota(n, admin, gestao)).map(n => {
     const { rv, ...r } = n, nivel = nivelDaNota(n);
@@ -124,13 +125,19 @@ function paraEquipe(dados, admin, gestao = false) {
   return d;
 }
 
+// Dia do primeiro mês do cliente (1 a 30), contado da assinatura do contrato; 0 fora desse período
+function diaDoContrato(d, hoje = brasilia(new Date())) {
+  const ass = d?.ob?.ass, n = /^\d{4}-\d\d-\d\d$/.test(ass || '') ? 1 + Math.round((Date.parse(hoje) - Date.parse(ass)) / 864e5) : 0;
+  return n >= 1 && n <= 30 ? n : 0;
+}
+
 function paraCliente(dados) {
   if (!dados) return dados;
   const d = paraEquipe(dados, false);
   if (Array.isArray(dados.nt)) d.nt = copia(dados.nt).map(({ rv, ...n }) => n); // o cliente vê todas as notas que ele mesmo enviou
+  if (dados.cxr) d.cxr = copia(dados.cxr); // o próprio pedido de cancelamento
   // aba Onboarding: o cliente recebe só a data da assinatura, e só durante os 30 primeiros dias
-  const ass = d.ob?.ass, dia = /^\d{4}-\d\d-\d\d$/.test(ass || '') ? 1 + Math.round((Date.parse(brasilia(new Date())) - Date.parse(ass)) / 864e5) : 0;
-  if (dia >= 1 && dia <= 30) d.ob = { ass, ok: [] }; else delete d.ob;
+  if (diaDoContrato(d)) d.ob = { ass: d.ob.ass, ok: [] }; else delete d.ob;
   QUADROS.forEach(([k]) => {
     const q = quadro(d, k);
     if (!q) return;
@@ -155,7 +162,7 @@ function daEquipe(guardado, novo, admin, gestao = false) {
   if (d.rz && 'brh' in d.rz && !/^([01]\d|2[0-3]):[0-5]\d$/.test(d.rz.brh || '')) d.rz.brh = '';
   if (d.fpr) d.fpr = { d: quando(d.fpr.d), t: +d.fpr.t || 0 }; else delete d.fpr; // pedido de fotos novas
   // o banco de fotos e os links do briefing são do cliente; os links de referência precisam ser endereços da internet
-  ['fb', 'fp', 'bl'].forEach(k => { if (g[k]) d[k] = g[k]; else delete d[k]; });
+  ['fb', 'fp', 'bl', 'cxr'].forEach(k => { if (g[k]) d[k] = g[k]; else delete d[k]; });
   QUADROS.forEach(([k]) => lista(quadro(d, k)?.cs).forEach(c => {
     if ('rl' in c) c.rl = lista(c.rl).filter(u => typeof u === 'string' && /^https?:\/\//i.test(u)).map(u => u.slice(0, 2000)).slice(0, 50);
   }));
@@ -314,6 +321,10 @@ function doCliente(guardado, novo, agora = new Date()) {
     // chegaram fotos novas: o pedido da equipe se encerra
     if (d.fb.some(f => !ja.has(f.p) && ['pro', 'dia'].includes(f.g))) delete d.fpr;
   }
+  // pedido de cancelamento: só uma solicitação, com a data do servidor; o cliente pode desistir
+  const cx = n.cxr && { m: texto(n.cxr.m).trim(), sg: texto(n.cxr.sg).trim() };
+  if (!cx) delete d.cxr;
+  else if (!d.cxr && cx.m && cx.sg) d.cxr = { d: brasilia(agora).split('-').reverse().slice(0, 2).join('/'), ...cx };
   const prazo = prazoDosLinks(d);
   if (n.bl && typeof n.bl === 'object' && !(prazo && agora > prazo)) d.bl = linksDoBriefing(n.bl);
   ['bv0', 'bvok', 'tvis'].forEach(k => { if (n[k]) d[k] = 1; });
@@ -417,6 +428,8 @@ function anotarHistorico(antes, depois, quem, agora = new Date(), cliente = fals
     if (!igual(a0.tf?.sp || {}, depois.tf?.sp || {})) geral('Publicou ou recolheu a estratégia de tráfego');
     if (!igual([a0.fb || [], a0.fp || []], [depois.fb || [], depois.fp || []])) geral('Atualizou o banco de fotos e arquivos');
     if (!cliente && !igual(a0.fpr, depois.fpr)) geral(depois.fpr ? 'Pediu fotos novas ao cliente' : 'Cancelou o pedido de fotos novas');
+    // só no histórico da administradora: o geral (linhas) aparece para mais gente
+    if (!igual(a0.cxr, depois.cxr)) depois.hg = [...lista(depois.hg), { x: depois.cxr ? 'Solicitou o cancelamento do contrato' : 'Desistiu do cancelamento do contrato', q: quem, t }].slice(-60);
     if (!igual(a0.bl, depois.bl)) geral('Atualizou os links para a reunião de briefing');
     if (!igual(a0.rz, depois.rz)) geral('Atualizou os prazos da reestruturação de perfil');
     if (!igual(a0.ob, depois.ob)) geral('Atualizou o mapa de início');
@@ -440,5 +453,5 @@ function horarioValido(d, h, hoje) {
 // O cliente vê os horários livres e o próprio; nunca quem reservou os outros.
 const agendaDoCliente = (h, id, hoje) => lista(h).filter(x => x.c === id || (!x.c && x.d >= hoje));
 
-module.exports = { cadastro, camposDoCadastro, pendencias, printValido, travaDesde, barrarPostagem, FORMATO, ETAPAS, LISTAS, migrar, paraEquipe, paraCliente, daEquipe, doCliente, anotarHistorico, notaReservada, nivelDaNota, avancarReestruturacao, demandasDaReestruturacao,
+module.exports = { diaDoContrato, cadastro, camposDoCadastro, pendencias, printValido, travaDesde, barrarPostagem, FORMATO, ETAPAS, LISTAS, migrar, paraEquipe, paraCliente, daEquipe, doCliente, anotarHistorico, notaReservada, nivelDaNota, avancarReestruturacao, demandasDaReestruturacao,
   horarioValido, agendaDoCliente, somaDias, somaUteis };

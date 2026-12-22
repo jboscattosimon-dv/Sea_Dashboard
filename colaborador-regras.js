@@ -130,4 +130,26 @@ function itensDoPainel(doc, hoje) {
   });
 }
 
-module.exports = { hojeISO, isoDia, ultimoDia, funcaoDe, prazoDaFuncao, resumoDoCliente, trabalhoDaFuncao, itensDoPainel };
+// ---------- cliente novo: etapas da equipe no primeiro mês (Gabriela, 22/12) ----------
+// [dia contado da assinatura do contrato, função, o que fazer, etapa da reestruturação de perfil (rz.d) que é o mesmo trabalho]
+const ONBOARDING = [
+  [1, 'gestora', 'Liberar o acesso ao portal e enviar o login ao cliente'],
+  [1, 'gestora', 'Agendar a reunião de briefing (ela acontece até o 3º dia)'],
+  [3, 'gestora', 'Reunião de briefing: conferir os links de referência que o cliente enviou até 2 h antes'],
+  [6, 'copywriter', 'Entregar o projeto do perfil (até 2 dias úteis após o briefing)', 0],
+  [6, 'admin', 'Plano de marketing: benchmark + briefing'],
+  [6, 'gestora', 'Conferir se o cliente enviou fotos, logo e arquivos; cobrar o que faltar'],
+  [6, 'copywriter', 'Começar o calendário de conteúdos (roteiros)'],
+  [9, 'gestora', 'Reunião de implementação + entrega do plano de marketing'],
+  [9, 'gestora', 'Cobrar a aprovação do projeto do perfil (cliente tem 3 dias úteis)'],
+  [14, 'designer', 'Parte visual do perfil (5 dias após o cliente aprovar o projeto)', 2],
+  [15, 'copywriter', 'Roteiros do calendário editorial prontos'],
+  [15, 'designer', 'Artes do calendário editorial prontas'],
+  [15, 'gestora', 'Entregar o calendário editorial ao cliente'],
+  [20, 'gestora', 'Conferir as aprovações e ajustes do cliente (prazo dele: 20º dia)'],
+  [25, 'gestora', 'Conferir se o cliente enviou os vídeos (prazo dele: 25º dia)'],
+  [30, 'editor', 'Edições dos vídeos prontas'],
+  [30, 'gestora', 'Primeira postagem no ar']
+].map(([dia, funcao, titulo, rz], i) => ({ n: i + 1, dia, funcao, titulo, rz }));
+
+module.exports = { ONBOARDING, hojeISO, isoDia, ultimoDia, funcaoDe, prazoDaFuncao, resumoDoCliente, trabalhoDaFuncao, itensDoPainel };
