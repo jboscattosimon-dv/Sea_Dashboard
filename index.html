@@ -2205,6 +2205,17 @@ function entradaOcupado(id, texto, ocupado) {
   btn.querySelector('span').textContent = texto;
 }
 
+// Quem chegou por um link de aba ou cartão volta para ele depois do login. O endereço é sempre
+// montado aqui: do que foi guardado só entram estes parâmetros, nunca outra página ou site.
+function destinoDoPortal() {
+  let guardado = '';
+  try { guardado = sessionStorage.getItem('portal_destino') || ''; sessionStorage.removeItem('portal_destino'); } catch (e) { /* sem armazenamento */ }
+  const de = new URLSearchParams(guardado), para = new URLSearchParams();
+  ['c', 't', 'pt', 'k'].forEach(p => { if (de.get(p)) para.set(p, de.get(p)); });
+  const extra = para.toString();
+  return '/portal-novo?cliente' + (extra ? '&' + extra : '');
+}
+
 async function entradaEnviar(ev) {
   ev.preventDefault();
   const cliente = entradaTipo === 'cliente';
@@ -2225,7 +2236,7 @@ async function entradaEnviar(ev) {
     }
     if (cliente) {
       localStorage.setItem('portal_token', data.token);
-      location.href = '/portal-novo?cliente';
+      location.href = destinoDoPortal();
       return;
     }
     localStorage.setItem('sea_token', data.token);
