@@ -150,8 +150,9 @@ function daEquipe(guardado, novo, admin, gestao = false) {
     const antes = new Map(lista(quadro(g, k)?.cs).map(c => [c.id, c]));
     lista(quadro(d, k)?.cs).forEach(c => { c.hi = lista(antes.get(c.id)?.hi); });
   });
-  // o banco de fotos é do cliente; os links de referência precisam ser endereços da internet
-  ['fb', 'fp'].forEach(k => { if (g[k]) d[k] = g[k]; else delete d[k]; });
+  if (d.rz && 'brh' in d.rz && !/^([01]\d|2[0-3]):[0-5]\d$/.test(d.rz.brh || '')) d.rz.brh = '';
+  // o banco de fotos e os links do briefing são do cliente; os links de referência precisam ser endereços da internet
+  ['fb', 'fp', 'bl'].forEach(k => { if (g[k]) d[k] = g[k]; else delete d[k]; });
   QUADROS.forEach(([k]) => lista(quadro(d, k)?.cs).forEach(c => {
     if ('rl' in c) c.rl = lista(c.rl).filter(u => typeof u === 'string' && /^https?:\/\//i.test(u)).map(u => u.slice(0, 2000)).slice(0, 50);
   }));
@@ -224,7 +225,16 @@ const pastas = x => lista(x).filter(p => /^p\d{10,16}$/.test(p?.id || '') && Str
 const arquivos = (x, minhas) => lista(x).map(f => ({ id: novoId(f?.id), n: texto(f?.n, 200), t: ['img', 'vid', 'aud'].includes(f?.t) ? f.t : 'doc', p: texto(f?.p, 300), g: f?.g, d: quando(f?.d) }))
   .filter(f => f.id && /^[\w-]+\/[\w.-]+$/.test(f.p) && (PASTAS.includes(f.g) || minhas.some(p => p.id === f.g)) && (f.t === 'img' || !SO_IMAGEM.includes(f.g))).slice(0, 1000);
 
-function doCliente(guardado, novo) {
+// Links para a reunião de briefing: 3 carrosséis, 3 reels e 3 perfis, até 2 horas antes da reunião
+// (rz.brf e rz.brh, no horário de Brasília). Sem hora marcada, vale o fim do dia; sem data, fica aberto.
+const GRUPOS_BRIEFING = ['car', 'ree', 'per'];
+function prazoDosLinks(d) {
+  const r = d?.rz || {}, m = r.brf ? new Date(`${r.brf}T${r.brh || '23:59'}:00-03:00`) : null;
+  return m && !isNaN(m) ? new Date(m - 2 * 3600e3) : null;
+}
+const linksDoBriefing = x => Object.fromEntries(GRUPOS_BRIEFING.map(g => [g, Object.fromEntries([0, 1, 2].map(i => [i, link(x?.[g]?.[i])]))]));
+
+function doCliente(guardado, novo, agora = new Date()) {
   const d = copia(guardado), n = novo && typeof novo === 'object' ? novo : {};
   QUADROS.forEach(([k]) => {
     const g = quadro(d, k), q = quadro(n, k);
@@ -258,6 +268,8 @@ function doCliente(guardado, novo) {
   // banco de fotos: é do cliente, que envia e remove; a equipe só vê e baixa
   if (Array.isArray(n.fp)) d.fp = pastas(n.fp);
   if (Array.isArray(n.fb)) d.fb = arquivos(n.fb, lista(d.fp));
+  const prazo = prazoDosLinks(d);
+  if (n.bl && typeof n.bl === 'object' && !(prazo && agora > prazo)) d.bl = linksDoBriefing(n.bl);
   ['bv0', 'bvok', 'tvis'].forEach(k => { if (n[k]) d[k] = 1; });
   return d;
 }
@@ -358,6 +370,7 @@ function anotarHistorico(antes, depois, quem, agora = new Date(), cliente = fals
     if (!igual(a0.tf?.sg || {}, depois.tf?.sg || {})) geral('Alterou a estratégia de tráfego');
     if (!igual(a0.tf?.sp || {}, depois.tf?.sp || {})) geral('Publicou ou recolheu a estratégia de tráfego');
     if (!igual([a0.fb || [], a0.fp || []], [depois.fb || [], depois.fp || []])) geral('Atualizou o banco de fotos e arquivos');
+    if (!igual(a0.bl, depois.bl)) geral('Atualizou os links para a reunião de briefing');
     if (!igual(a0.rz, depois.rz)) geral('Atualizou os prazos da reestruturação de perfil');
     if (!igual(a0.ob, depois.ob)) geral('Atualizou o mapa de início');
     if (!igual(a0.ini || '', depois.ini || '')) geral('Alterou a data da primeira postagem');
