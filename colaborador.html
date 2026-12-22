@@ -78,6 +78,71 @@ h2.s{font-size:16px;font-weight:600;margin:22px 0 10px}
 @media(max-width:860px){.app{grid-template-columns:1fr}#side{position:fixed;inset:0 auto 0 0;width:260px;transform:translateX(-100%);transition:transform .2s}body.mo #side{transform:none}.mb{display:inline-block}.vc{margin-left:0;width:100%}}
 .ro [data-ed]{display:none!important}.ro .cxin,.ro [data-x=moNm]{pointer-events:none}#side button:disabled{opacity:.6}.tg{white-space:nowrap}
 .tu-eb{display:block;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--sand);font-weight:600;margin-bottom:4px}.tu-w{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(220px,1fr);gap:14px;align-items:start}.tu-pl{padding:26px 24px 18px;min-height:280px;display:flex;flex-direction:column}.tu-pl h2{font-size:22px;font-weight:600;margin:4px 0 10px;color:#fff}.tu-pl p{color:#d6dbe5;max-width:60ch}#side i svg{display:block;margin:0 auto}.tu-ic svg{width:24px;height:24px}.tu-ic{width:46px;height:46px;border-radius:12px;background:#18243d;display:grid;place-items:center;color:var(--sand);font-size:22px;margin-bottom:14px}.tu-ct{display:flex;align-items:center;gap:8px;margin-top:auto;padding-top:20px}.tu-ct button{background:#18243d;border:1px solid var(--line);color:#fff;border-radius:50%;width:38px;height:38px;flex:none}.tu-bar{flex:1;height:4px;background:#1f2d4a;border-radius:4px;overflow:hidden}.tu-bar s{display:block;height:100%;background:var(--sand);text-decoration:none}.tu-how{margin-top:12px}.tu-how summary{cursor:pointer;font-weight:600;color:var(--sand)}.tu-how ol{margin:10px 0;padding-left:20px;color:#d6dbe5}.tu-how li{margin-bottom:6px}.tu-dc{background:#18243d;border-radius:10px;padding:10px 12px;margin:10px 0 12px;color:#d6dbe5}.tu-dc b{color:var(--sand)}.tu-ls{display:flex;flex-direction:column;gap:2px}.tu-ls button{background:none;border:0;color:#c7cedb;text-align:left;display:flex;gap:10px;align-items:center;padding:8px 6px;border-radius:8px;font-size:13.5px}.tu-ls button:hover{background:#18243d}.tu-ls button[aria-current=true]{background:#18243d;color:#fff;font-weight:600}.tu-ls i{font-style:normal;width:26px;height:26px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font-size:11px;color:var(--sand);flex:none}.tu-ls .done i{background:var(--sand);color:#1a1714;border-color:var(--sand)}@media(max-width:760px){.tu-w{grid-template-columns:1fr}}
+.mk{position:relative;aspect-ratio:4/3;background:#0e1a31;border:1px solid #2a3a5c;border-radius:12px;overflow:hidden;font-size:10px;color:#cfd6e4;box-shadow:0 18px 40px rgba(0,0,0,.35)}
+.mk small{color:#aab3c5;font-size:10px}
+.mk p{margin:0}
+.mk .pp{animation:tupop .5s ease both;animation-delay:calc(.6s + var(--i,0)*1.3s)}
+.mk-cur{position:absolute;width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid var(--sand);box-shadow:0 2px 8px rgba(0,0,0,.5);z-index:6;left:70%;top:88%;margin:-8px 0 0 -8px}
+.mk-sd{position:absolute;left:0;top:0;bottom:0;width:28%;background:#0b162b;padding:14px 10px;display:flex;flex-direction:column;gap:9px}
+.mk-sd b{height:12px;border-radius:4px;background:#1b2a48}
+.mk-sd u{position:absolute;left:6px;right:6px;top:13px;height:14px;border-radius:4px;background:rgba(220,182,142,.4);animation:tusd 8s ease-in-out infinite}
+.mk-mn{position:absolute;left:32%;right:5%;top:8%;bottom:8%;display:flex;flex-direction:column;gap:8%}
+.mk-mn small{font-size:13px;color:#fff;font-weight:700}
+.mk-mn b{flex:1;border-radius:8px;background:#1b2a48;border-left:3px solid var(--sand)}
+.mk-col{position:absolute;top:6%;bottom:6%;width:28%;background:#0b162b;border-radius:8px;padding:8px 6px}
+.mk-col small{display:block;font-size:8.5px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;line-height:1.25;min-height:24px;margin-bottom:4px}
+.mk-col b{display:block;height:28px;border-radius:6px;background:#1b2a48;margin-bottom:6px;border-left:3px solid #5b7bd5}
+.mk-mv,.mk-ph{position:absolute;left:calc(4% + 6px);top:calc(6% + 104px);width:calc(28% - 12px);height:28px;border-radius:6px}
+.mk-mv{background:#22345a;border-left:3px solid var(--sand);font-weight:700;padding:8px 6px;color:#fff;z-index:4;animation:tumv 7s ease-in-out infinite}
+.mk-ph{left:calc(36% + 6px);border:1.5px dashed var(--sand);opacity:0;animation:tuph 7s ease-in-out infinite}
+.mk-ok{position:absolute;left:calc(36% + 6px);top:calc(6% + 140px);font-style:normal;font-weight:800;color:#0b162b;background:var(--sand);padding:4px 8px;border-radius:10px;opacity:0;animation:tuok 7s ease infinite}
+.mk-ca .mk-cur{animation:tucc 7s ease-in-out infinite}
+.mk-pz,.mk-pg,.mk-nt,.mk-tf,.mk-sc,.mk-fi,.mk-wa{padding:16px}
+.mk-cal{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin-top:8px}
+.mk-cal span{text-align:center;padding:5px 0;border-radius:4px;background:#13213d;color:#8d97ab;font-size:9px}
+.mk-cal .on{background:rgba(220,182,142,.16);color:#f1e3d2;outline:1px solid rgba(220,182,142,.45)}
+.mk-cal .hj{background:var(--sand);color:#0b162b;font-weight:800;animation:tupl 1.4s ease-in-out infinite}
+.mk-bar{height:8px;border-radius:8px;background:#26324c;margin:14px 0 10px;overflow:hidden}
+.mk-bar s{display:block;height:100%;width:0;background:var(--sand);animation:tubar 3s ease .6s forwards}
+.mk-bd{display:inline-block;margin-top:10px;font-style:normal;font-weight:700;font-size:12px;background:#0b162b;border:1px solid var(--sand);color:var(--sand);padding:5px 12px;border-radius:20px;animation:tupop .5s ease 2.6s both}
+.mk-pg p,.mk-sc p{display:flex;gap:8px;align-items:center;margin:0 0 7px;font-size:11px;padding:7px 8px;background:#13213d;border-radius:6px}
+.mk-pg p i,.mk-sc p i{width:13px;height:13px;border-radius:4px;border:1.5px solid #5d6b88;flex:none;animation:tuck .3s ease both;animation-delay:calc(1.4s + var(--i)*1.3s)}
+.mk p.pend i{animation:none}
+.mk-tg{display:inline-block;background:rgba(220,182,142,.18);color:var(--sand)!important;padding:3px 9px;border-radius:12px;font-weight:700}
+.mk-nt p{background:#0b162b;border:1px solid #2a3a5c;border-radius:8px;padding:14px 12px;margin:10px 0;height:46%}
+.mk-nt p s{display:block;height:8px;border-radius:4px;background:#3a4c74;margin-bottom:12px;width:0;animation:tubar 1.2s steps(16) both;animation-delay:calc(.6s + var(--i)*1.3s)}
+.mk-btn{position:absolute;right:16px;bottom:16px;background:var(--sand);color:#0b162b;font-weight:800;padding:6px 14px;border-radius:8px;animation:tupl .6s ease 5s 2}
+.mk-nt .mk-cur{animation:tucn 5.4s ease forwards}
+.mk-tf strong{display:block;font-size:22px;color:var(--sand);margin:2px 0}
+.mk-ch{position:absolute;left:16px;right:16px;bottom:16px;top:40%;display:flex;align-items:flex-end;gap:8px;border-bottom:1px solid #2a3a5c}
+.mk-ch b{flex:1;background:linear-gradient(#e7c9a5,#b98f62);border-radius:4px 4px 0 0;height:0;animation:tugr .8s ease forwards;animation-delay:calc(.4s + var(--i)*.3s)}
+.mk-vd{position:relative;height:44%;border-radius:8px;background:linear-gradient(135deg,#1d2f55,#0b162b);display:grid;place-items:center;margin-bottom:10px;overflow:hidden}
+.mk-vd i{font-style:normal;width:36px;height:36px;border-radius:50%;background:var(--sand);color:#0b162b;display:grid;place-items:center;font-size:13px;animation:tupl 1.4s ease-in-out infinite}
+.mk-vd s{position:absolute;left:0;bottom:0;height:4px;width:0;background:var(--sand);animation:tubar 7s linear .5s forwards;--w:100%}
+.mk-fi{display:grid;gap:12px;align-content:center}
+.mk-iv{position:relative;background:#0b162b;border:1px solid #2a3a5c;border-radius:10px;padding:14px}
+.mk-iv strong{display:block;font-size:16px;color:#fff;margin-top:2px}
+.mk-st{position:absolute;right:14px;top:50%;margin-top:-14px;border:2px solid #7fd1a3;color:#7fd1a3;font-weight:800;padding:3px 10px;border-radius:6px;transform:rotate(-8deg);animation:tustp .4s ease 1.4s both}
+.mk-in{background:rgba(220,182,142,.14);border:1px solid rgba(220,182,142,.5);border-radius:10px;padding:12px 14px}
+.mk-in em{display:block;font-style:normal;font-weight:800;font-size:15px;color:var(--sand);margin-top:2px}
+.mk-wa{display:flex;flex-direction:column;gap:8px;background:#0b1424}
+.mk-wa p{max-width:80%;padding:8px 10px;border-radius:10px;background:#1b2a48;font-size:11px;line-height:1.4}
+.mk-wa p.me{align-self:flex-end;background:#1f5c45;color:#fff}
+@keyframes tuin{from{opacity:0;transform:translateY(14px)}}
+@keyframes tupop{from{opacity:0;transform:translateY(8px) scale(.96)}}
+@keyframes tupl{50%{transform:scale(1.15)}}
+@keyframes tubar{to{width:var(--w,64%)}}
+@keyframes tuck{to{background:var(--sand);border-color:var(--sand)}}
+@keyframes tusd{0%,10%{transform:none}25%,35%{transform:translateY(42px)}50%,60%{transform:translateY(84px)}75%,90%{transform:translateY(126px)}}
+@keyframes tumv{0%{opacity:0}4%,18%{opacity:1;left:calc(4% + 6px);transform:none;box-shadow:none}26%{left:calc(4% + 6px);transform:rotate(-4deg) scale(1.07);box-shadow:0 10px 20px rgba(0,0,0,.5)}58%{left:calc(36% + 6px);transform:rotate(-4deg) scale(1.07);box-shadow:0 10px 20px rgba(0,0,0,.5)}66%,92%{opacity:1;left:calc(36% + 6px);transform:none;box-shadow:none}100%{opacity:0;left:calc(36% + 6px)}}
+@keyframes tuph{0%,28%{opacity:0}36%,58%{opacity:1}62%,100%{opacity:0}}
+@keyframes tuok{0%,66%{opacity:0;transform:scale(.8)}72%,92%{opacity:1;transform:none}100%{opacity:0}}
+@keyframes tucc{0%{left:70%;top:92%}14%,18%{left:calc(4% + 40px);top:calc(6% + 118px)}58%{left:calc(36% + 40px);top:calc(6% + 118px)}66%{left:calc(36% + 40px);top:calc(6% + 118px)}84%,100%{left:85%;top:92%}}
+@keyframes tucn{0%,70%{left:30%;top:92%}92%,100%{left:calc(100% - 46px);top:calc(100% - 30px)}}
+@keyframes tugr{to{height:var(--h)}}
+@keyframes tustp{from{opacity:0;transform:rotate(-8deg) scale(2)}}
+.tu-sc{display:grid;grid-template-columns:1fr minmax(0,1fr);gap:24px;align-items:center;animation:tuin .55s ease}.tu-sc .mk{width:100%;max-width:360px;justify-self:end;min-height:270px}.mk-tf strong{font-size:18px}.mk-mv{white-space:nowrap}@media(max-width:1100px){.tu-sc{grid-template-columns:1fr}.tu-sc .mk{order:-1;justify-self:start}}.tu-pl.paused .mk,.tu-pl.paused .mk *{animation-play-state:paused!important}
+@media(prefers-reduced-motion:reduce){.tu-sc,.mk,.mk *{animation:none!important}.mk-bar s,.mk-vd s{width:var(--w,64%)}.mk-nt p s{width:100%}.mk-ch b{height:var(--h)}.mk-ph,.mk-ok{opacity:1}}
 </style></head><body>
 <div class="app"><aside id="side"></aside><div><header class="top"><button class="mb" data-a="menu" aria-label="Abrir menu">☰</button><div class="who" id="who"></div><div class="vc" id="vc"></div></header><main id="main"><p class="mu" role="status">Carregando…</p></main></div></div>
 <div id="toast" hidden role="status"></div>
@@ -510,11 +575,27 @@ const TUC=[
 ['Meu perfil','Seus dados, seus documentos e as suas notas e lembretes pessoais.','☺','prf','all',['Anote lembretes com data: os do dia aparecem no Meu dia.','Marque o lembrete como feito quando terminar.','Seus documentos (contrato e combinados) ficam aqui.'],'Use os lembretes para não depender da memória nem do WhatsApp.'],
 ['Gestão','Para a gestão: a visão geral do andamento e as ferramentas da agência.','▤','gdb','ges',['Dashboard: um cartão por cliente com as entregas e o status de cada uma. Atualiza sozinha.','Todas as demandas: delegue uma demanda, escolha o responsável e o prazo, e acompanhe o quadro por pessoa.','Cadastro: clientes, status, formatos, usuários, funcionárias e modelos de onboarding.','CRM e SDR: leads, funil de vendas, atividades, relatórios e as notas da prospecção.'],'Na última semana do mês, entre em contato com os clientes que ainda não agendaram a reunião mensal.'],
 ['Pagamentos e histórico','Só a administradora vê: os pagamentos da equipe por pauta e o histórico de tudo o que é feito no sistema.','$','gpg','adm',['Pagamentos por pauta: lance cada pauta entregue. O sistema bloqueia pagar a mesma pauta duas vezes.','Valores combinados: preencha uma vez o valor de cada pessoa.','Histórico: quem fez, o quê e quando, em todo o sistema.','Use “Ver como” no topo para ver o portal como cada pessoa da equipe vê.'],'O pagamento da equipe sai todo dia 18. Confira os Magic Numbers antes de pagar.']];
+function tucMk(t){const cur='<i class="mk-cur"></i>',ck=(L,n)=>L.map((x,i)=>`<p class="pp ${i>=n?'pend':''}" style="--i:${i}"><i></i>${x}</p>`).join(''),u=P(),f=u.funcao||'',
+ r=f.includes('copy')?[0,10,'Roteiros e copies: dia 1 ao 10']:f.includes('design')?[10,20,'Artes dos estáticos: dia 11 ao 20']:f.includes('editor')?[21,31,'Vídeos prontos até o fim do mês']:[24,30,'Alterações: dia 25 ao 30 · pauta no ar dia 1º'];
+ return({
+ 'Boas-vindas ao portal do colaborador':`<div class="mk mk-pl"><div class="mk-sd">${'<b></b>'.repeat(7)}<u></u></div><div class="mk-mn"><small class="pp" style="--i:0">Olá, ${esc(String(u.nome||'').split(' ')[0])}!</small><b class="pp" style="--i:1"></b><b class="pp" style="--i:2"></b><b class="pp" style="--i:3"></b></div></div>`,
+ 'Meu dia':`<div class="mk mk-pg"><small class="mk-tg">Meu dia · hoje</small><div class="mk-bar"><s style="--w:50%"></s></div>${ck(['Entrega: arte “Rotina de pele”','Alteração pedida · 1ª rodada','Material enviado pelo cliente','Reunião interna · terça, 14h'],2)}</div>`,
+ 'Portal dos clientes':`<div class="mk mk-ca">${['Em produção','Com o cliente','Aprovados'].map((x,i)=>`<div class="mk-col" style="left:${4+i*32}%"><small>${x}</small><b></b><b></b></div>`).join('')}<div class="mk-ph"></div><div class="mk-mv">Post 20/01</div><em class="mk-ok">Próxima lista ✓</em>${cur}</div>`,
+ 'Tráfego pago dos clientes':`<div class="mk mk-tf"><small>Tráfego de janeiro</small><strong>Estratégia publicada</strong><div class="mk-ch">${[38,55,47,72,64,88].map((h,i)=>`<b style="--i:${i};--h:${h}%"></b>`).join('')}</div></div>`,
+ 'Notas dos clientes':`<div class="mk mk-wa"><small>Notas · novas</small><p class="pp" style="--i:0"><b>Sugestão · Design</b><br>Para: designer</p><p class="pp" style="--i:1"><b>Urgente · Promoção</b><br>Para: gestora · prioridade alta</p><p class="pp me" style="--i:2">✓ Vista pela equipe</p></div>`,
+ 'Minhas demandas':`<div class="mk mk-fi"><div class="mk-iv pp" style="--i:0"><small>Da gestão · prazo 23/12</small><strong>Capa do reels</strong><span class="mk-st">FEITA</span></div><div class="mk-in pp" style="--i:2"><small>Do calendário de conteúdos</small><em>Entram sozinhas, por etapa</em></div></div>`,
+ 'Prazos e reuniões':`<div class="mk mk-pz"><small>Janeiro · a sua etapa</small><div class="mk-cal">${Array.from({length:30},(_,i)=>`<span class="${i>=r[0]&&i<r[1]?'on':''} ${i===r[0]+3?'hj':''}">${i+1}</span>`).join('')}</div><div class="mk-bar"><s></s></div><small>${r[2]}</small><br><em class="mk-bd">Terça, 14h · reunião interna</em></div>`,
+ 'SEA School! equipe':`<div class="mk mk-sc"><div class="mk-vd"><i>▶</i><s></s></div>${ck(['Cultura SEA · missão e valores','Processos · briefing à pauta','Organização e uso do portal'],1)}</div>`,
+ 'Meu financeiro':`<div class="mk mk-fi"><div class="mk-iv pp" style="--i:0"><small>Pauta · Cliente A · 01/01 a 31/01</small><strong>Pagamento dia 18</strong><span class="mk-st">PAGO</span></div><div class="mk-in pp" style="--i:2"><small>Prazos cumpridos até o seu dia</small><em>+ R$ 150 · Magic Number</em></div></div>`,
+ 'Meu perfil':`<div class="mk mk-pg"><small class="mk-tg">Minhas notas e lembretes</small><div class="mk-bar"><s style="--w:34%"></s></div>${ck(['Conferir alterações do Cliente B','Reunião interna · terça, 14h','Enviar artes até sexta'],1)}</div>`,
+ 'Gestão':`<div class="mk mk-tf"><small>Dashboard · semana atual</small><strong>12 entregas no prazo</strong><div class="mk-ch">${[60,42,75,52,90,68].map((h,i)=>`<b style="--i:${i};--h:${h}%"></b>`).join('')}</div></div>`,
+ 'Pagamentos e histórico':`<div class="mk mk-pg"><small class="mk-tg">Pagamentos por pauta · dia 18</small><div class="mk-bar"><s style="--w:66%"></s></div>${ck(['Designer · pauta Cliente A','Copywriter · pauta Cliente B','Pauta repetida: bloqueada'],2)}</div>`
+ })[t]||''}
 const TUO={i:0,t:0,play:true};let tuI=null;
 function tucL(){const a=adm(),g=ges(),tr=TR();return TUC.filter(s=>({all:1,nottr:!tr,tr,notadm:!a,ges:g&&!tr,adm:a})[s[4]])}
 function tucTick(){clearInterval(tuI);tuI=setInterval(()=>{if(S.tab!=='tut'){clearInterval(tuI);return}if(!TUO.play||document.querySelector('.tu-how')?.open)return;/* não troca o passo enquanto a pessoa lê */TUO.t+=250;const b=document.getElementById('tuBar');if(b)b.style.width=Math.min(100,TUO.t/15000*100)+'%';if(TUO.t>=15000){const L=tucL();if(TUO.i<L.length-1){TUO.i++;TUO.t=0;render()}else{TUO.play=false;render()}}},250)}
 V.tut=function(){const L=tucL();if(TUO.i>=L.length)TUO.i=0;const s=L[TUO.i],nav=NAV(),it=nav.find(x=>x[0]===s[3]);setTimeout(tucTick,0);
- return `<span class="tu-eb">Comece por aqui</span><h1>Como usar o portal</h1><div class="tu-w"><div><div class="box tu-pl"><div class="tu-ic">${s[2]==='▷'?TUSV:s[2]==='☺'?TUPF:s[2]}</div><span class="tu-eb">Passo ${TUO.i+1} de ${L.length}</span><h2>${s[0]}</h2><p>${s[1]}</p><div class="tu-ct"><button data-a="tuc" data-v="-1" aria-label="Anterior">‹</button><button data-a="tuc" data-v="p" aria-label="${TUO.play?'Pausar':'Tocar'}">${TUO.play?'❚❚':'▶'}</button><button data-a="tuc" data-v="1" aria-label="Próximo">›</button><div class="tu-bar"><s id="tuBar" style="width:${TUO.t/15000*100}%"></s></div></div></div>
+ return `<span class="tu-eb">Comece por aqui</span><h1>Como usar o portal</h1><div class="tu-w"><div><div class="box tu-pl ${TUO.play?'':'paused'}"><div class="tu-sc"><div class="tu-tx"><div class="tu-ic">${s[2]==='▷'?TUSV:s[2]==='☺'?TUPF:s[2]}</div><span class="tu-eb">Passo ${TUO.i+1} de ${L.length}</span><h2>${s[0]}</h2><p>${s[1]}</p></div>${tucMk(s[0])}</div><div class="tu-ct"><button data-a="tuc" data-v="-1" aria-label="Anterior">‹</button><button data-a="tuc" data-v="p" aria-label="${TUO.play?'Pausar':'Tocar'}">${TUO.play?'❚❚':'▶'}</button><button data-a="tuc" data-v="1" aria-label="Próximo">›</button><div class="tu-bar"><s id="tuBar" style="width:${TUO.t/15000*100}%"></s></div></div></div>
  <details class="box tu-how"><summary>Como fazer</summary><ol>${s[5].map(x=>`<li>${x}</li>`).join('')}</ol><p class="tu-dc"><b>Dica</b> ${s[6]}</p>${it?`<button class="bt" data-a="tab" data-v="${s[3]}">Ir para ${esc(it[1])}</button>`:''}</details></div>
  <div class="box tu-ls"><span class="tu-eb">Passo a passo</span>${L.map((x,j)=>`<button data-a="tuc" data-v="g${j}" aria-current="${j===TUO.i}" class="${j<TUO.i?'done':''}"><i>${j<TUO.i?'✓':String(j+1).padStart(2,'0')}</i><span>${x[0]}</span></button>`).join('')}</div></div>`};
 A.tuc=d=>{const L=tucL(),v=d.v;if(v==='p')TUO.play=!TUO.play;else{TUO.i=v[0]==='g'?+v.slice(1):Math.max(0,Math.min(L.length-1,TUO.i+(+v)));TUO.t=0;TUO.play=true}render()};
