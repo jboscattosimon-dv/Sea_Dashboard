@@ -102,15 +102,25 @@ function notaReservada(n) {
   return NOTA_SEMPRE.test(escrito) || (!NOTA_DE_CONTEUDO.test(n?.k || '') && NOTA_ADMINISTRATIVA.test(escrito));
 }
 
+// Áudio e vídeo não dá para conferir pelo texto: vão direto para a gestão (Maitê), que ouve e
+// libera para a equipe ou reserva para a administradora.
+const notaComGravacao = n => ['aud', 'vid'].includes(n?.att?.t) || /\.(mp3|m4a|aac|wav|ogg|opus|mp4|mov|webm|3gp|avi|mkv)$/i.test(n?.att?.n || '');
+const NIVEL = { equipe: 0, admin: 1, gestao: 2 };
+const nivelDaNota = n => (notaReservada(n) ? NIVEL.admin : n?.rv !== 0 && notaComGravacao(n) ? NIVEL.gestao : NIVEL.equipe);
+const recebeNota = (n, admin, gestao) => admin || nivelDaNota(n) === NIVEL.equipe || (gestao && nivelDaNota(n) === NIVEL.gestao);
+
 // Histórico não vai para ninguém junto com o documento: a administradora consulta à parte.
-function paraEquipe(dados, admin) {
+function paraEquipe(dados, admin, gestao = false) {
   if (!dados) return dados;
   const d = copia(dados);
   INTERNO.forEach(k => delete d[k]);
   QUADROS.forEach(([k]) => lista(quadro(d, k)?.cs).forEach(c => delete c.hi));
   if (!admin) FINANCEIRO.forEach(k => delete d[k]);
-  // adm: só para a tela da administradora mostrar "Só você vê"; não é guardado
-  if (Array.isArray(d.nt)) d.nt = admin ? d.nt.map(n => (notaReservada(n) ? { ...n, adm: 1 } : n)) : d.nt.filter(n => !notaReservada(n)).map(({ rv, ...n }) => n);
+  // adm: nível da nota (1 só a administradora, 2 só a gestão), só para a tela mostrar a etiqueta; não é guardado
+  if (Array.isArray(d.nt)) d.nt = d.nt.filter(n => recebeNota(n, admin, gestao)).map(n => {
+    const { rv, ...r } = n, nivel = nivelDaNota(n);
+    return { ...(admin ? n : r), ...(nivel ? { adm: nivel } : {}) };
+  });
   return d;
 }
 
@@ -133,22 +143,24 @@ function paraCliente(dados) {
 }
 
 // ---------- o que a equipe salva ----------
-function daEquipe(guardado, novo, admin) {
+function daEquipe(guardado, novo, admin, gestao = false) {
   const d = copia(novo), g = guardado || {};
   [...INTERNO, ...(admin ? [] : FINANCEIRO)].forEach(k => { if (k in g) d[k] = g[k]; else delete d[k]; });
   QUADROS.forEach(([k]) => {
     const antes = new Map(lista(quadro(g, k)?.cs).map(c => [c.id, c]));
     lista(quadro(d, k)?.cs).forEach(c => { c.hi = lista(antes.get(c.id)?.hi); });
   });
-  // quem não é administradora não recebe as notas reservadas: elas continuam guardadas, no mesmo lugar
+  // as notas que a pessoa não recebe continuam guardadas, no mesmo lugar
   const antigas = lista(g.nt), porId = new Map(antigas.map(n => [n.id, n]));
   const notas = lista(d.nt).filter(n => n && typeof n === 'object').map(({ adm, rv, ...n }) => {
-    const v = admin ? rv : porId.get(n.id)?.rv;
+    // a gestão decide só sobre as notas com gravação que ainda esperam por ela
+    const g0 = porId.get(n.id), decide = admin || (gestao && g0 && nivelDaNota(g0) === NIVEL.gestao);
+    const v = decide ? rv : g0?.rv;
     return v === 1 || v === 0 ? { ...n, rv: v } : n;
   });
   if (admin) { if (Array.isArray(d.nt)) d.nt = notas; } else if (antigas.length || notas.length) {
     const mandou = new Map(notas.map(n => [n.id, n]));
-    d.nt = [...antigas.flatMap(n => (notaReservada(n) ? [n] : mandou.has(n.id) ? [mandou.get(n.id)] : [])), ...notas.filter(n => !porId.has(n.id))];
+    d.nt = [...antigas.flatMap(n => (!recebeNota(n, false, gestao) ? [n] : mandou.has(n.id) ? [mandou.get(n.id)] : [])), ...notas.filter(n => !porId.has(n.id))];
   }
   return d;
 }
@@ -321,7 +333,7 @@ function anotarHistorico(antes, depois, quem, agora = new Date(), cliente = fals
   }
   if (antes) {
     const pa = a0.pr || {}, pb = depois.pr || {};
-    if (lista(depois.nt).length > lista(a0.nt).length) linhas.push(notaReservada(lista(depois.nt).at(-1)) ? 'Enviou uma nota' : `Enviou uma nota: ${lista(depois.nt).at(-1).k || 'Nota'}`);
+    if (lista(depois.nt).length > lista(a0.nt).length) linhas.push(nivelDaNota(lista(depois.nt).at(-1)) ? 'Enviou uma nota' : `Enviou uma nota: ${lista(depois.nt).at(-1).k || 'Nota'}`);
     if (lista(depois.nt).filter(n => n.ok).length > lista(a0.nt).filter(n => n.ok).length) geral('Marcou nota como vista');
     if (lista(depois.op).length > lista(a0.op).length) linhas.push('Enviou uma avaliação');
     [['brief', 'o briefing'], ['plano', 'o plano de marketing'], ['eqan', 'as anotações da equipe'], ['rn', 'as pautas de reuniões'], ['refs', 'os perfis de referência']]
@@ -351,5 +363,5 @@ function horarioValido(d, h, hoje) {
 // O cliente vê os horários livres e o próprio; nunca quem reservou os outros.
 const agendaDoCliente = (h, id, hoje) => lista(h).filter(x => x.c === id || (!x.c && x.d >= hoje));
 
-module.exports = { FORMATO, ETAPAS, LISTAS, migrar, paraEquipe, paraCliente, daEquipe, doCliente, anotarHistorico, notaReservada, avancarReestruturacao, demandasDaReestruturacao,
+module.exports = { FORMATO, ETAPAS, LISTAS, migrar, paraEquipe, paraCliente, daEquipe, doCliente, anotarHistorico, notaReservada, nivelDaNota, avancarReestruturacao, demandasDaReestruturacao,
   horarioValido, agendaDoCliente, somaDias, somaUteis };

@@ -5,6 +5,16 @@ const auth = require('../middleware/auth');
 const whatsapp = require('../whatsapp');
 
 router.use(auth);
+// O financeiro dos clientes é da administradora. Outra conta só passa se ela liberar a página
+// "Financeiro" em Usuários > Permissões (a mesma regra da tela). Confere no banco, não no token.
+router.use(async (req, res, next) => {
+  const { data, error } = await supabase
+    .from('usuarios').select('papel, permissoes').eq('id', req.usuario.id).maybeSingle();
+  if (error) return res.status(500).json({ erro: 'Não foi possível conferir a sua permissão. Tente de novo.' });
+  const p = data?.permissoes?.financeiro, pode = req.method === 'GET' ? p && p.visualizar !== false : p && p.editar !== false;
+  if (data?.papel !== 'admin' && !pode) return res.status(403).json({ erro: 'Você não tem acesso ao financeiro dos clientes.' });
+  next();
+});
 
 // ============================================================
 // COBRANÇA AUTOMÁTICA POR WHATSAPP (pagamentos atrasados)

@@ -169,7 +169,7 @@ equipe.get('/', async (req, res) => {
       equipe: Object.fromEntries(Object.entries(pessoas).map(([k, v]) => [k, v.map(p => p.nome)])),
       global: { dados: gerais[GLOBAL]?.dados || {}, versao: gerais[GLOBAL]?.versao || 0 },
       agenda: gerais[AGENDA]?.dados.h || [],
-      clientes: clientes.map(c => ({ id: c.id, nome: c.nome, dados: P.paraEquipe(docs[c.id]?.dados || null, req.eu.admin), versao: docs[c.id]?.versao || 0 }))
+      clientes: clientes.map(c => ({ id: c.id, nome: c.nome, dados: P.paraEquipe(docs[c.id]?.dados || null, req.eu.admin, req.eu.gestao), versao: docs[c.id]?.versao || 0 }))
     });
   } catch (e) { falha(res, e, 'Erro ao carregar o portal'); }
 });
@@ -185,10 +185,10 @@ equipe.put('/docs/:chave', async (req, res) => {
     }
     const c = await clienteDe(chave);
     if (!c) return res.status(404).json({ erro: 'Cliente não encontrado' });
-    const tela = a => a && { ...a, dados: P.paraEquipe(a.dados, admin) };
+    const tela = a => a && { ...a, dados: P.paraEquipe(a.dados, admin, req.eu.gestao) };
     const atual = (await lerPortais([chave]))[chave];
     if ((atual?.versao || 0) !== (+versao || 0)) return conflito(tela(atual));
-    const novo = P.daEquipe(atual?.dados, dados, admin), d0 = atual?.dados.rz?.d || [], pedido = JSON.stringify(novo.rz);
+    const novo = P.daEquipe(atual?.dados, dados, admin, req.eu.gestao), d0 = atual?.dados.rz?.d || [], pedido = JSON.stringify(novo.rz);
     // o cliente pode ter aprovado antes de a equipe marcar a entrega
     if ([0, 2].some(i => novo.rz?.d?.[i] && !d0[i])) P.avancarReestruturacao(novo, hojeISO());
     const linhas = P.anotarHistorico(atual?.dados, novo, req.eu.nome);
