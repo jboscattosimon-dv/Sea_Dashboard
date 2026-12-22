@@ -151,6 +151,7 @@ function daEquipe(guardado, novo, admin, gestao = false) {
     lista(quadro(d, k)?.cs).forEach(c => { c.hi = lista(antes.get(c.id)?.hi); });
   });
   if (d.rz && 'brh' in d.rz && !/^([01]\d|2[0-3]):[0-5]\d$/.test(d.rz.brh || '')) d.rz.brh = '';
+  if (d.fpr) d.fpr = { d: quando(d.fpr.d), t: +d.fpr.t || 0 }; else delete d.fpr; // pedido de fotos novas
   // o banco de fotos e os links do briefing são do cliente; os links de referência precisam ser endereços da internet
   ['fb', 'fp', 'bl'].forEach(k => { if (g[k]) d[k] = g[k]; else delete d[k]; });
   QUADROS.forEach(([k]) => lista(quadro(d, k)?.cs).forEach(c => {
@@ -305,7 +306,12 @@ function doCliente(guardado, novo, agora = new Date()) {
   });
   // banco de fotos: é do cliente, que envia e remove; a equipe só vê e baixa
   if (Array.isArray(n.fp)) d.fp = pastas(n.fp);
-  if (Array.isArray(n.fb)) d.fb = arquivos(n.fb, lista(d.fp));
+  if (Array.isArray(n.fb)) {
+    const ja = new Set(lista(d.fb).map(f => f.p));
+    d.fb = arquivos(n.fb, lista(d.fp));
+    // chegaram fotos novas: o pedido da equipe se encerra
+    if (d.fb.some(f => !ja.has(f.p) && ['pro', 'dia'].includes(f.g))) delete d.fpr;
+  }
   const prazo = prazoDosLinks(d);
   if (n.bl && typeof n.bl === 'object' && !(prazo && agora > prazo)) d.bl = linksDoBriefing(n.bl);
   ['bv0', 'bvok', 'tvis'].forEach(k => { if (n[k]) d[k] = 1; });
@@ -408,6 +414,7 @@ function anotarHistorico(antes, depois, quem, agora = new Date(), cliente = fals
     if (!igual(a0.tf?.sg || {}, depois.tf?.sg || {})) geral('Alterou a estratégia de tráfego');
     if (!igual(a0.tf?.sp || {}, depois.tf?.sp || {})) geral('Publicou ou recolheu a estratégia de tráfego');
     if (!igual([a0.fb || [], a0.fp || []], [depois.fb || [], depois.fp || []])) geral('Atualizou o banco de fotos e arquivos');
+    if (!cliente && !igual(a0.fpr, depois.fpr)) geral(depois.fpr ? 'Pediu fotos novas ao cliente' : 'Cancelou o pedido de fotos novas');
     if (!igual(a0.bl, depois.bl)) geral('Atualizou os links para a reunião de briefing');
     if (!igual(a0.rz, depois.rz)) geral('Atualizou os prazos da reestruturação de perfil');
     if (!igual(a0.ob, depois.ob)) geral('Atualizou o mapa de início');
