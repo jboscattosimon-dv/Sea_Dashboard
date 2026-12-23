@@ -3,14 +3,15 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const supabase = require('../supabase');
-const { enviarEmailRecuperacaoSenha } = require('../email');
+const { normalizarEmail, enviarEmailRecuperacaoSenha } = require('../email');
 const authMiddleware = require('../middleware/auth');
 const adminMiddleware = require('../middleware/admin');
 const router = express.Router();
 
 // Login
 router.post('/login', async (req, res) => {
-  const { email, senha } = req.body;
+  const { senha } = req.body;
+  const email = normalizarEmail(req.body.email);
   const { data, error } = await supabase
     .from('usuarios')
     .select('*')
@@ -34,7 +35,8 @@ router.post('/login', async (req, res) => {
 
 // Cadastro de pessoas da equipe: só administradores criam contas
 router.post('/cadastro', authMiddleware, adminMiddleware, async (req, res) => {
-  const { nome, email, senha, papel, permissoes } = req.body;
+  const { nome, senha, papel, permissoes } = req.body;
+  const email = normalizarEmail(req.body.email);
   const senha_hash = await bcrypt.hash(senha, 10);
 
   const { data, error } = await supabase
@@ -51,9 +53,14 @@ router.post('/cadastro', authMiddleware, adminMiddleware, async (req, res) => {
 // Sempre responde a mesma mensagem genérica, exista o e-mail ou não (evita confirmar
 // pra quem está tentando se um e-mail está cadastrado no sistema).
 router.post('/esqueci-senha', async (req, res) => {
-  const { email } = req.body;
-  const mensagem = 'Se esse e-mail estiver cadastrado, enviaremos um link de recuperação.';
+  const email = normalizarEmail(req.body.email);
+  const mensagem = 'Se esse e-mail estiver cadastrado, enviaremos um link de recuperação. Não chegou em alguns minutos? Confira o spam e se é o mesmo e-mail do seu cadastro, ou peça uma nova senha à administradora.';
   if (!email) return res.status(400).json({ erro: 'Informe o e-mail' });
+  // Vale para qualquer endereço, por isso não revela quem tem cadastro
+  if (!process.env.RESEND_API_KEY) {
+    console.error('[esqueci-senha] RESEND_API_KEY não configurada: pedido não atendido');
+    return res.status(503).json({ erro: 'O envio de e-mail está indisponível. Peça uma nova senha à administradora.' });
+  }
 
   const { data: usuario } = await supabase
     .from('usuarios').select('id, nome, email').eq('email', email).single();
@@ -73,6 +80,8 @@ router.post('/esqueci-senha', async (req, res) => {
     } else {
       console.error('[esqueci-senha] Falha ao gerar token:', error.message);
     }
+  } else {
+    console.warn('[esqueci-senha] Pedido para um e-mail sem conta da equipe');
   }
 
   res.json({ mensagem });
