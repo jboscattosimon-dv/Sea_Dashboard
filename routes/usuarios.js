@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 const supabase = require('../supabase');
 const authMiddleware = require('../middleware/auth');
 const adminMiddleware = require('../middleware/admin');
+const { normalizarEmail } = require('../email');
 const router = express.Router();
 
 router.use(authMiddleware);
@@ -30,7 +31,7 @@ router.put('/:id', adminMiddleware, async (req, res) => {
   const updates = {};
   if (permissoes !== undefined) updates.permissoes = permissoes;
   if (nome)  updates.nome  = nome;
-  if (email) updates.email = email;
+  if (email) updates.email = normalizarEmail(email);
   if (papel) updates.papel = papel;
   if (senha) updates.senha_hash = await bcrypt.hash(senha, 10);
 

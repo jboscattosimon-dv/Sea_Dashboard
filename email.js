@@ -2,6 +2,9 @@
 // Se RESEND_API_KEY não estiver configurada, o erro é logado e reportado ao chamador —
 // diferente do trello.js, aqui o e-mail É o próprio objetivo da operação, não um efeito colateral.
 
+// E-mails são guardados e comparados sem espaços e em minúsculas
+const normalizarEmail = e => String(e || '').trim().toLowerCase();
+
 async function enviarEmail({ to, subject, html }) {
   if (!process.env.RESEND_API_KEY) {
     console.error('[email] RESEND_API_KEY não configurada — e-mail não enviado');
@@ -52,4 +55,4 @@ function enviarEmailRecuperacaoSenha(destinatario, nome, link) {
   });
 }
 
-module.exports = { enviarEmail, enviarEmailRecuperacaoSenha };
+module.exports = { normalizarEmail, enviarEmail, enviarEmailRecuperacaoSenha };
