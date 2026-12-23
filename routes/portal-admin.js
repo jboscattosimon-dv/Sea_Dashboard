@@ -149,7 +149,7 @@ router.post('/demandas/:id/artes', async (req, res) => {
     entidade: 'demanda',
     entidade_id: id,
     descricao: `${req.usuario.nome} enviou a arte v${proximaVersao}: ${nome}`,
-    usuario_nome: req.usuario.nome
+    usuario_nome: req.usuario.quem
   }]);
 
   res.status(201).json(data);

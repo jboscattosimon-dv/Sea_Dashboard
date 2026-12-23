@@ -70,6 +70,7 @@ html.embed #side nav [aria-current=page]::before{left:10px!important;right:10px;
 #side svg{width:19px;height:19px;flex:none;color:var(--sand)}
 #side i{margin-left:auto;font-style:normal;background:var(--sand);color:#081542;border-radius:10px;padding:0 7px;font-size:12px;font-weight:700}
 .sup{margin-top:auto;border-top:1px solid var(--line);border-radius:0;padding-top:14px}
+.como .b{background:var(--sand);color:var(--ink);flex:none}.como span{flex:1 1 260px}.como:not([hidden]){display:flex;gap:12px;align-items:center;flex-wrap:wrap;width:auto;margin:12px 16px 0;padding:12px 16px;border:1px solid var(--sand);border-radius:12px;font-size:14px}
 .top{display:flex;align-items:center;gap:16px;padding-block:12px 0}
 .qh{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:center;justify-content:space-between;padding-block:0 16px}.qh h1{font-size:23px;font-weight:500;letter-spacing:-.01em;line-height:1.2;margin:0}.qt{text-align:right;margin-left:auto}.msel{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 clamp(16px,3vw,40px) 14px;padding:8px 10px;background:#141f38;border:1px solid var(--line);border-radius:12px;color:var(--on);width:fit-content}.msa{width:34px;height:34px;min-height:0;border-radius:50%;border:1px solid #3a4a6b;background:#0f1a30;color:var(--sand);font-size:20px;line-height:1;padding:0;display:grid;place-items:center}.msn{display:grid;line-height:1.15;min-width:150px;text-align:center}.msn span{font-size:11px;color:var(--on2);text-transform:uppercase;letter-spacing:.06em}.msn b{font-size:17px;font-weight:600;color:var(--on)}.msc{font-size:12.5px;color:var(--on2);padding:0 4px}.msb{border:0;background:none;color:var(--sand);text-decoration:underline;font-size:12.5px;min-height:30px}.qh .du{margin-top:2px;font-size:12.5px;color:var(--on2)}.qh .du b{font-size:15px}
 .pzs.mini{padding:9px 10px 9px 18px;margin:0;flex:0 1 860px;border-radius:12px;gap:8px 18px}.pzs.mini .ola{font-size:14.5px;line-height:1.4;margin:0}.mini .b2{min-height:32px;padding:0 12px;font-size:12.5px}
@@ -165,7 +166,7 @@ html.embed #side nav [aria-current=page]::before{left:10px!important;right:10px;
 @media(max-width:900px){.lg .y{display:none!important}.pfl{display:block!important}.pfn{position:static!important;grid-auto-flow:column;grid-auto-columns:max-content;overflow-x:auto;margin-bottom:12px}.pfn button{max-width:58vw;white-space:normal}.pfg2{align-self:center;padding:0 6px!important}.pfc h2{font-size:19px}}
 </style>
 <div id="carr">Carregando o portal...</div>
-<div class="app" hidden><aside id="side"></aside><div id="sbk" data-a="menu"></div><div class="mw"><header class="top w"><button class="mb" data-a="menu" aria-label="Abrir menu">☰</button><div id="who" class="tw"></div><span class="hj" id="hj"></span></header>
+<div class="app" hidden><aside id="side"></aside><div id="sbk" data-a="menu"></div><div class="mw"><div id="como" class="como w" hidden></div><header class="top w"><button class="mb" data-a="menu" aria-label="Abrir menu">☰</button><div id="who" class="tw"></div><span class="hj" id="hj"></span></header>
 <style>
 .hero{padding-block:12px 28px}.hero h1{font-size:clamp(32px,6vw,52px);font-weight:600;line-height:1.05;letter-spacing:-.02em;max-width:18ch}.hero p{color:var(--on2);margin-top:12px;max-width:56ch}
 .tl{background:var(--col);border-radius:14px;padding:18px;margin-bottom:24px}.tl .r{display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr);gap:4px 16px;align-items:center;padding-block:8px}.tl .r span{font-size:15px}.tl .r small{display:block;font-size:13px;color:var(--on2)}
@@ -258,8 +259,11 @@ const tpl=c=>c.pfl&&c.l==='q4'?'Post fixado'+(c.fmt==='car'?' · Carrossel':''):
 let S={day:N.getDate(),role:'cliente',c:0,tab:'quadro',cl:[],ag:[]},D={},open=null,kind='Sugestão',nk='Orientação',side='cli',rates=[0,0,0,0],nfile=null;
 const strip=(k,v)=>k==='src'&&String(v).startsWith('blob:')?undefined:k==='_id'||k==='_v'||k==='_j'?undefined:v;
 let ME=null,G0='{}',stm=null,busy=0,EQ={};
-const tok=m=>localStorage.getItem(m==='equipe'?'sea_token':'portal_token');
-const api=async(m,u,b,modo)=>{const t=tok(modo||(ME?.equipe?'equipe':'cliente'));try{const r=await fetch(u,{method:m,headers:{'Content-Type':'application/json',...(t?{Authorization:'Bearer '+t}:{})},body:b?JSON.stringify(b):undefined});let j={};try{j=await r.json()}catch{}return{ok:r.ok,status:r.status,body:j}}catch{return{ok:false,status:0,body:{erro:'Sem conexão com a internet'}}}};
+/* "Entrar como" (/colaborador): o acesso fica só nesta aba e não mexe nos logins guardados. No de cliente, nada é salvo. */
+const comoC=m=>sessionStorage.getItem(m==='equipe'?'como_equipe':'como_cliente'),COMO=()=>!!ME&&!ME.equipe&&!!comoC('cliente'),SOV='Aqui você só visualiza. Nada foi alterado.';
+const comoFim=m=>{sessionStorage.removeItem(m==='equipe'?'como_equipe':'como_cliente');location.href='/colaborador#gcd'};
+const tok=m=>comoC(m)||localStorage.getItem(m==='equipe'?'sea_token':'portal_token');
+const api=async(m,u,b,modo)=>{if(m!=='GET'&&COMO())return{ok:false,status:403,body:{erro:SOV}};const t=tok(modo||(ME?.equipe?'equipe':'cliente'));try{const r=await fetch(u,{method:m,headers:{'Content-Type':'application/json',...(t?{Authorization:'Bearer '+t}:{})},body:b?JSON.stringify(b):undefined});let j={};try{j=await r.json()}catch{}return{ok:r.ok,status:r.status,body:j}}catch{return{ok:false,status:0,body:{erro:'Sem conexão com a internet'}}}};
 const CID=()=>S.cl[S.c]?._id;
 /* formato do documento de cada cliente; o servidor converte os antigos (portal-novo-regras.js) */
 const LPF=[['q1','Projeto do perfil'],['q2','Perfil (foto, nome e biografia)'],['q3','Destaques'],['q4','Posts fixados']],LTF=[['p1','Estratégia do período'],['p5','Criativos em vídeos para gravar'],['p6','Criativos em vídeo gravados e editados'],['p3','Criativos estáticos'],['p7','Criativos ativos'],['p8','Criativos inativos']];
@@ -283,7 +287,10 @@ const gj=()=>JSON.stringify({vid:S.vid||'',agl:S.agl||'',...(S.wv?{wv:S.wv}:{})}
 const save=()=>{if(!ME)return;clearTimeout(stm);stm=setTimeout(push,600)};
 /* o servidor não aceitou publicar (faltam dados do cliente): os cartões voltam para a lista em que estavam */
 const volta=(c,j,b)=>{const d=JSON.parse(j);b.volta.forEach(v=>[d,c].forEach(q=>{const x=q.cs.find(y=>y.id===v.id);if(x)x.l=v.l}));c._j=JSON.stringify(d,strip);PDC[c._id]=b.pend;render();if($('#dg').open)dlg();toast('Dados do cliente pendentes: o conteúdo não pode ser publicado.')};
-async function push(){if(busy){stm=setTimeout(push,400);return}busy=1;let cf=0;try{
+/* em "Entrar como" de cliente, o que foi mexido na tela volta ao que está salvo */
+const comoJ=()=>S.cl.forEach(c=>c._j=JSON.stringify(c,strip));
+function comoVolta(){const c=S.cl[0];if(!c?._j||JSON.stringify(c,strip)===c._j)return;adopt(c,{dados:JSON.parse(c._j),versao:c._v});render();comoJ();if($('#dg').open)dlg();toast(SOV)}
+async function push(){if(COMO())return comoVolta();if(busy){stm=setTimeout(push,400);return}busy=1;let cf=0;try{
  for(const c of S.cl){const j=JSON.stringify(c,strip);if(j===c._j)continue;
   if(!ME.equipe&&!c._v)continue;
   const r=await api('PUT',ME.equipe?'/api/portal-novo/equipe/docs/'+encodeURIComponent(c._id):'/api/portal-novo/cliente',{dados:JSON.parse(j),versao:c._v});
@@ -291,7 +298,7 @@ async function push(){if(busy){stm=setTimeout(push,400);return}busy=1;let cf=0;t
  if(ME.equipe&&gj()!==G0){const g=gj(),r=await api('PUT','/api/portal-novo/equipe/docs/_global',{dados:JSON.parse(g),versao:ME.gv});if(r.ok){ME.gv=r.body.versao;G0=g}else if(r.status===409){const a=r.body.atual;glob({dados:a?.dados||{},versao:a?.versao||0});cf=1}}
  }finally{busy=0}
  if(cf){render();if($('#dg').open)dlg();toast('Outra pessoa mexeu neste portal ao mesmo tempo. As alterações das duas foram juntadas.')}}
-const pend=()=>S.cl.some(c=>JSON.stringify(c,strip)!==c._j&&(ME?.equipe||c._v));
+const pend=()=>!COMO()&&S.cl.some(c=>JSON.stringify(c,strip)!==c._j&&(ME?.equipe||c._v));
 const pdL=b=>Object.fromEntries((b.clientes||[b.cliente]).map(x=>[x.id,x.pend||[]]));
 async function refresh(){if(!ME||busy||pend()||$('#dg').open||$('#nd').open||document.hidden)return;const r=await api('GET',ME.equipe?'/api/portal-novo/equipe':'/api/portal-novo/cliente');if(!r.ok||busy||pend()||$('#dg').open||$('#nd').open)return;let m=0;
  (ME.equipe?r.body.clientes:[r.body.cliente]).forEach(x=>{const c=S.cl.find(k=>k._id===x.id);if(c&&x.versao!==c._v){adopt(c,x);m=1}else if(!c&&ME.equipe){S.cl.push(mkc(x));m=1}});
@@ -299,7 +306,7 @@ async function refresh(){if(!ME||busy||pend()||$('#dg').open||$('#nd').open||doc
  if(!eqj(S.ag,r.body.agenda)){S.ag=r.body.agenda;m=1}if(ME.equipe&&r.body.global.versao!==ME.gv){glob(r.body.global);m=1}
  if(new Date().getDate()!==S.day)return location.reload();/* virou o dia: refaz prazos e mês */
  const f=document.activeElement;if(m&&!(f&&/^(INPUT|TEXTAREA)$/.test(f.tagName)&&$('#app').contains(f)))render()}
-function sair(){const eq=ME?.equipe;localStorage.removeItem(eq?'sea_token':'portal_token');irEntrada(eq)}
+function sair(){const eq=ME?.equipe;if(comoC(eq?'equipe':'cliente'))return comoFim(eq?'equipe':'cliente');localStorage.removeItem(eq?'sea_token':'portal_token');irEntrada(eq)}
 // A entrada (e-mail e senha) agora é uma só, na página inicial; o formulário #login daqui ficou inativo
 function irEntrada(eq){(window.top||window).location.href=eq||new URLSearchParams(location.search).has('embed')?'/':'/?entrar=cliente'}
 const C=()=>{const c=S.cl[S.c];const k=({perfil:'pf',trafego:'tf'})[S.tab];return k&&c[k]?Object.assign(Object.create(c),{ls:c[k].ls,cs:c[k].cs}):c},eq=()=>S.role==='equipe',at=(c,l)=>c.cs.filter(x=>x.l===l&&(eq()||!x.rasc)&&(!/^(quadro|trafego)$/.test(S.tab)||mon(x)===vm())),on=s=>S.day>=s.i&&S.day<=s.f,now=()=>{const d=new Date();return dm(S.day)+' '+z(d.getHours())+':'+z(d.getMinutes())},val=i=>esc(D[i]||''),pl=(n,a,b)=>n+' '+(n===1?a:b);
@@ -585,7 +592,7 @@ async function rvLe(){const id=CID();RV={id,ok:0};acV={};const r=await api('GET'
 const rvS=()=>{clearTimeout(rvT);RV.sujo=1;rvN++;rvT=setTimeout(rvG,900)};
 /* o cliente salva só os dados dele, campo por campo, para não apagar o que a administradora preencheu ao mesmo tempo */
 async function rvC(){const R0=RV,dm=R0.dm||{};R0.sujo=0;R0.dm={};const r=await api('PUT','/api/portal-novo/cliente/dados',{dc:dm});if(!r.ok){R0.sujo=1;R0.dm={...dm,...R0.dm};clearTimeout(rvT);rvT=setTimeout(rvG,5000);return toast('Não foi possível salvar: '+(r.body.erro||'erro '+r.status)+'. Tentando de novo...')}PDC[R0.id]=r.body.pend}
-async function rvG(){if(!RV?.sujo)return;if(!ME.equipe)return rvC();const R0=RV,dm=R0.dm||{},n=rvN,ac=R0.ac.filter(a=>a.l||a.o||a.p||a.tem||a.id||!/^(Instagram|Facebook)$/.test(a.s));R0.sujo=0;R0.dm={};const r=await api('PUT','/api/portal-novo/equipe/reservado/'+encodeURIComponent(R0.id),{dc:dm,ct:R0.ct,ac:ac.map(({id,s,l,o,p})=>({id,s,l,o,p}))});
+async function rvG(){if(!RV?.sujo)return;if(COMO()){RV.sujo=0;RV.dm={};toast(SOV);document.activeElement?.blur?.();return refresh()}if(!ME.equipe)return rvC();const R0=RV,dm=R0.dm||{},n=rvN,ac=R0.ac.filter(a=>a.l||a.o||a.p||a.tem||a.id||!/^(Instagram|Facebook)$/.test(a.s));R0.sujo=0;R0.dm={};const r=await api('PUT','/api/portal-novo/equipe/reservado/'+encodeURIComponent(R0.id),{dc:dm,ct:R0.ct,ac:ac.map(({id,s,l,o,p})=>({id,s,l,o,p}))});
  if(!r.ok){R0.sujo=1;R0.dm={...dm,...R0.dm};return toast('Não foi possível salvar: '+(r.body.erro||'erro '+r.status))}
  PDC[R0.id]=r.body.pend;ac.forEach((a,i)=>{const v=r.body.ac[i];if(v){a.id=v.id;a.tem=v.tem}if(n===rvN)delete a.p});if(n!==rvN)rvS()}
 const CTF=[['ini','Início do contrato','dd/mm/aaaa'],['dur','Duração','Ex.: 6 meses'],['val','Valor mensal','Ex.: R$ 1.000,00'],['venc','Dia do vencimento','Ex.: dia 5'],['pg','Forma de pagamento','Boleto ou cartão'],['av','Aviso de cancelamento','30 dias'],['mul','Multa de cancelamento','30% do restante'],['obs','Observações do contrato','Condições combinadas, descontos, indicações']];
@@ -874,10 +881,11 @@ function abreLink(q){const c=S.cl[0],t=q.get('t'),k=+q.get('k');history.replaceS
  if(k){const L=[['quadro',c],['perfil',c.pf],['trafego',c.tf]],o=L.find(x=>x[1].cs.some(y=>y.id===k));if(!o){S.tab=L.some(x=>x[0]===t)?t:'quadro';render();return toast('Este conteúdo não está mais disponível.')}
   S.tab=o[0];const m=mon(o[1].cs.find(y=>y.id===k));if(o[0]!=='perfil'&&Number.isFinite(m))S.vm=m;render();return A.open({id:k})}
  S.tab=t;if(t==='dados')S.pft=q.get('pt')||'';render();scrollTo(0,0)}
+function comoB(){const m=ME.equipe?'equipe':'cliente';$('#como').hidden=!comoC(m);if(!comoC(m))return;$('#como').innerHTML=ME.equipe?'<span>Você está no acesso de outra pessoa da equipe. No Histórico fica registrado que foi você.</span>':`<span>Você está vendo o portal como <b>${esc(S.cl[0].nome)}</b> vê. Aqui nada é alterado. Para corrigir, volte e abra este cliente em “Portal dos clientes”.</span><button class="b sm2" data-a="sair">Voltar para o meu acesso</button>`}
 async function boot(){mostra('carr');const q=new URLSearchParams(location.search),st=tok('equipe'),pt=tok('cliente');
  const modo=q.has('cliente')?(pt?'cliente':null):st?'equipe':pt?'cliente':null;if(!modo){try{q.has('cliente')&&TN[q.get('t')]?sessionStorage.setItem('portal_destino',location.search):sessionStorage.removeItem('portal_destino')}catch{}return irEntrada()}
  const r=await api('GET',modo==='equipe'?'/api/portal-novo/equipe':'/api/portal-novo/cliente',null,modo);
- if(r.status===401||r.status===403){localStorage.removeItem(modo==='equipe'?'sea_token':'portal_token');return boot()}
+ if(r.status===401||r.status===403){if(comoC(modo))return comoFim(modo);localStorage.removeItem(modo==='equipe'?'sea_token':'portal_token');return boot()}
  if(!r.ok)return aviso0(esc(r.body.erro||'Não foi possível carregar o portal.')+' Tente de novo em instantes.');
  const u=r.body.usuario;ME={equipe:modo==='equipe',admin:!!u?.admin,gestao:!!u?.gestao};S.role=modo;EQ=r.body.equipe||{};S.ag=r.body.agenda||[];glob(r.body.global);PDC=pdL(r.body);PDT=r.body.travaDesde||'';if(!ME.equipe)RV={id:r.body.cliente.id,ok:1,dc:r.body.cliente.dc||{}};
  if(ME.equipe){S.cl=r.body.clientes.map(mkc);if(!S.cl.length)return aviso0('Nenhum cliente cadastrado na dashboard ainda.')}
@@ -886,7 +894,7 @@ async function boot(){mostra('carr');const q=new URLSearchParams(location.search
  S.c=Math.max(0,ME.equipe?S.cl.findIndex(c=>c._id===q.get('c')):0);if(q.get('aba')==='trafego')S.tab='trafego';
  const cd=+q.get('card'),onde=cd&&[['quadro',S.cl[S.c]],['perfil',S.cl[S.c].pf],['trafego',S.cl[S.c].tf]].find(x=>x[1].cs.some(c=>c.id===cd));
  if(onde){S.tab=onde[0];S.vm=mon(onde[1].cs.find(c=>c.id===cd))}
- mostra('app');render();if(onde&&S.tab===onde[0])A.open({id:cd});if(!ME.equipe&&TN[q.get('t')])abreLink(q)}
+ comoB();mostra('app');render();if(COMO())comoJ();if(onde&&S.tab===onde[0])A.open({id:cd});if(!ME.equipe&&TN[q.get('t')])abreLink(q)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});setInterval(refresh,20000);
 addEventListener('beforeunload',e=>{if(ME&&(pend()||busy||RV?.sujo)){push();if(RV?.sujo)rvG();e.preventDefault();e.returnValue=''}});
 window.SEAP={get S(){return S},A,pend,refresh,save,nid,get busy(){return busy}};

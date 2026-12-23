@@ -32,7 +32,7 @@ router.post('/', async (req, res) => {
       entidade,
       entidade_id: entidade_id || null,
       descricao: descricao || null,
-      usuario_nome: req.usuario.nome
+      usuario_nome: req.usuario.quem
     }])
     .select()
     .single();

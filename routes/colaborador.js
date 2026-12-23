@@ -4,6 +4,7 @@
 // Aqui a permissão é conferida no servidor (e no banco, porque o token vale 8h):
 // pagamentos e histórico só para administradoras; lembretes e financeiro só da própria pessoa.
 const express = require('express');
+const jwt = require('jsonwebtoken');
 const supabase = require('../supabase');
 const authMiddleware = require('../middleware/auth');
 const R = require('../colaborador-regras');
@@ -58,7 +59,7 @@ const soAdmin = (req, res, next) => req.eu.admin ? next() : res.status(403).json
 async function registrar(req, tipo, entidade, entidadeId, descricao) {
   const { error } = await supabase.from('historico').insert([{
     id: 'h_' + Math.random().toString(36).slice(2, 10), tipo, entidade,
-    entidade_id: String(entidadeId || ''), descricao, usuario_nome: req.eu.nome
+    entidade_id: String(entidadeId || ''), descricao, usuario_nome: req.usuario.por ? req.usuario.quem : req.eu.nome
   }]);
   if (error) console.error('[colaborador] histórico:', error.message);
 }
@@ -155,6 +156,27 @@ async function reunioesMensais(clientes, hoje) {
   };
 }
 
+// ---------- "Entrar como" ----------
+// A administradora entra no acesso de outra pessoa sem saber a senha dela. O acesso dura 1 hora e fica no Histórico.
+// Equipe: age como a pessoa, com as permissões dela. Cliente: só visualiza (middleware/portal-auth.js).
+router.post('/entrar-como', soAdmin, rota('Não foi possível entrar neste acesso', async (req, res) => {
+  const { tipo, id } = req.body || {}, por = { id: req.eu.id, nome: req.eu.nome };
+  let dados;
+  if (tipo === 'cliente') {
+    const c = await ler(supabase.from('clientes').select('id, nome').eq('id', String(id || '')).maybeSingle());
+    if (!c) return res.status(404).json({ erro: 'Cliente não encontrado' });
+    dados = { cliente_id: c.id, nome: c.nome, tipo: 'cliente' };
+  } else {
+    const p = await pessoa(String(id || ''));
+    if (!p) return res.status(404).json({ erro: 'Pessoa não encontrada' });
+    if (p.admin) return res.status(400).json({ erro: 'Não dá para entrar no acesso de uma administradora' });
+    dados = { id: p.id, nome: p.nome, papel: p.papel };
+  }
+  const token = jwt.sign({ ...dados, por }, process.env.JWT_SECRET || 'segredo', { expiresIn: '1h' });
+  await registrar(req, 'acesso', tipo === 'cliente' ? 'cliente' : 'usuario', id, `Entrou no acesso de ${dados.nome}`);
+  res.set('Cache-Control', 'no-store').json({ token });
+}));
+
 // ---------- tudo o que a pessoa precisa ao abrir ----------
 router.get('/', rota('Não foi possível carregar o portal', async (req, res) => {
   const { eu, alvo } = req, hoje = R.hojeISO();
@@ -162,12 +184,12 @@ router.get('/', rota('Não foi possível carregar o portal', async (req, res) =>
   const clientes = await clientesComDocs(), novos = await onboardingDaEquipe(clientes, hoje);
   const [demandas, lembretes, equipe] = await Promise.all([
     ler(supabase.from('demandas_internas').select(DEM).eq('responsavel_id', alvo.id).order('prazo')),
-    // lembretes são particulares: em "Ver como" não vão para a tela
-    alvo.id === eu.id ? ler(supabase.from('colab_lembretes').select('id, texto, data, concluido').eq('usuario_id', eu.id).order('data')) : [],
+    // lembretes são particulares: em "Ver como" e "Entrar como" não vão para a tela
+    alvo.id === eu.id && !req.usuario.por ? ler(supabase.from('colab_lembretes').select('id, texto, data, concluido').eq('usuario_id', eu.id).order('data')) : [],
     eu.gestao ? equipeAtiva() : []
   ]);
   res.json({
-    hoje, eu: { id: eu.id, nome: eu.nome, admin: eu.admin, gestao: eu.gestao }, alvo, prazo: R.prazoDaFuncao(alvo.funcao, hoje),
+    hoje, eu: { id: eu.id, nome: eu.nome, admin: eu.admin, gestao: eu.gestao }, por: req.usuario.por?.nome || '', alvo, prazo: R.prazoDaFuncao(alvo.funcao, hoje),
     novos, clientes: clientes.map(c => ({ id: c.id, nome: c.nome, ...R.resumoDoCliente(c.doc, hoje) })),
     trabalho: R.trabalhoDaFuncao(alvo.funcao, clientes), demandas: semRepetir(demandas), lembretes, equipe, reunioes: await reunioesMensais(clientes, hoje)
   });
@@ -217,7 +239,7 @@ router.patch('/demandas/:id', rota('Não foi possível atualizar a demanda', asy
   const [d] = await ler(q.select(DEM));
   if (!d) return res.status(404).json({ erro: 'Demanda não encontrada' });
   await registrar(req, 'atualizado', 'demanda_interna', d.id, `${status === 'concluida' ? 'Concluiu' : 'Aceitou'} a demanda "${d.titulo || d.descricao}"`);
-  if (status === 'concluida') await concluirReestruturacao(d, req.eu.nome);
+  if (status === 'concluida') await concluirReestruturacao(d, req.usuario.por ? req.usuario.quem : req.eu.nome);
   res.json(d);
 }));
 
@@ -238,6 +260,7 @@ router.get('/demandas/:id/anexo', rota('Não foi possível abrir o anexo', async
 }));
 
 // ---------- lembretes ----------
+router.use('/lembretes', (req, res, next) => req.usuario.por ? res.status(403).json({ erro: 'Os lembretes são particulares desta pessoa' }) : next());
 router.post('/lembretes', rota('Não foi possível salvar o lembrete', async (req, res) => {
   const texto = String(req.body?.texto || '').trim();
   if (!texto) return res.status(400).json({ erro: 'Escreva o lembrete' });

@@ -173,7 +173,7 @@ equipe.use(async (req, res, next) => {
     if (u.error || f.error) throw u.error || f.error;
     if (!u.data) return res.status(401).json({ erro: 'Usuário não encontrado' });
     const funcao = funcaoDe(u.data, f.data[0]?.cargo);
-    req.eu = { id: u.data.id, nome: u.data.nome, funcao, admin: funcao === 'admin', gestao: funcao === 'admin' || funcao === 'gestora' };
+    req.eu = { id: u.data.id, nome: u.data.nome, quem: req.usuario.por ? req.usuario.quem : u.data.nome, funcao, admin: funcao === 'admin', gestao: funcao === 'admin' || funcao === 'gestora' };
     next();
   } catch (e) { falha(res, e, 'Não foi possível conferir o seu acesso'); }
 });
@@ -213,7 +213,7 @@ equipe.put('/docs/:chave', async (req, res) => {
   const conflito = atual => res.status(409).json({ erro: 'Atualizado por outra pessoa', atual });
   try {
     if (chave === GLOBAL) {
-      const r = await salvarDoc(chave, dados, +versao || 0, req.eu.nome);
+      const r = await salvarDoc(chave, dados, +versao || 0, req.eu.quem);
       return r.conflito ? conflito(r.atual) : res.json({ versao: r.versao });
     }
     const c = await clienteDe(chave);
@@ -230,10 +230,10 @@ equipe.put('/docs/:chave', async (req, res) => {
       const { pend } = (await cadastros(c.id))[c.id], volta = pend.length && !P.travaDesde(hojeISO()) ? P.barrarPostagem(atual?.dados, novo) : [];
       if (volta.length) barrado = { volta, pend };
     }
-    const linhas = P.anotarHistorico(atual?.dados, novo, req.eu.nome);
-    const r = await salvarDoc(chave, novo, +versao || 0, req.eu.nome);
+    const linhas = P.anotarHistorico(atual?.dados, novo, req.eu.quem);
+    const r = await salvarDoc(chave, novo, +versao || 0, req.eu.quem);
     if (r.conflito) return conflito(tela(r.atual && { ...r.atual, dados: P.migrar(r.atual.dados) }));
-    await historico(c.id, c.nome, req.eu.nome, linhas);
+    await historico(c.id, c.nome, req.eu.quem, linhas);
     if (JSON.stringify(novo.rz) !== JSON.stringify(atual?.dados.rz)) await demandasDaReestruturacao(c.id, novo);
     res.json({ versao: r.versao, ...(JSON.stringify(novo.rz) !== pedido ? { rz: novo.rz } : {}), ...barrado });
   } catch (e) { falha(res, e, 'Erro ao salvar'); }
@@ -272,7 +272,7 @@ equipe.post('/agenda', async (req, res) => {
     });
     if (r.erro) return res.status(409).json({ erro: r.erro });
     const c = dono && await clienteDe(dono);
-    if (c) await historico(c.id, c.nome, req.eu.nome, [linha]);
+    if (c) await historico(c.id, c.nome, req.eu.quem, [linha]);
     res.json({ agenda: r.dados.h });
   } catch (e) { falha(res, e, 'Não foi possível alterar a agenda'); }
 });
