@@ -109,6 +109,12 @@ const NIVEL = { equipe: 0, admin: 1, gestao: 2 };
 const nivelDaNota = n => (notaReservada(n) ? NIVEL.admin : n?.rv !== 0 && notaComGravacao(n) ? NIVEL.gestao : NIVEL.equipe);
 const recebeNota = (n, admin, gestao) => admin || nivelDaNota(n) === NIVEL.equipe || (gestao && nivelDaNota(n) === NIVEL.gestao);
 
+// Feedback semanal do tráfego (tf.fs), guardado pela segunda-feira da semana: { r: 1 a 4, x, d }.
+// Texto sobre contrato, pagamento ou verba segue a regra das notas: a equipe só recebe a avaliação.
+const segunda = iso => somaDias(iso, -((new Date(iso + 'T12:00:00Z').getUTCDay() + 6) % 7));
+const feedbackReservado = f => NOTA_SEMPRE.test(f.x || '') || /\bverbas?\b|investimento/i.test(f.x || '');
+const feedbackParaEquipe = fs => Object.fromEntries(Object.entries(fs).map(([k, f]) => [k, feedbackReservado(f) ? { r: f.r, d: f.d, adm: 1 } : f]));
+
 // Histórico não vai para ninguém junto com o documento: a administradora consulta à parte.
 function paraEquipe(dados, admin, gestao = false) {
   if (!dados) return dados;
@@ -116,6 +122,7 @@ function paraEquipe(dados, admin, gestao = false) {
   INTERNO.forEach(k => delete d[k]);
   QUADROS.forEach(([k]) => lista(quadro(d, k)?.cs).forEach(c => delete c.hi));
   if (!admin) FINANCEIRO.forEach(k => delete d[k]);
+  if (!admin && d.tf?.fs) d.tf.fs = feedbackParaEquipe(d.tf.fs);
   if (!gestao && !admin) delete d.cxr; // pedido de cancelamento do contrato
   // adm: nível da nota (1 só a administradora, 2 só a gestão), só para a tela mostrar a etiqueta; não é guardado
   if (Array.isArray(d.nt)) d.nt = d.nt.filter(n => recebeNota(n, admin, gestao)).map(n => {
@@ -136,6 +143,7 @@ function paraCliente(dados) {
   const d = paraEquipe(dados, false);
   if (Array.isArray(dados.nt)) d.nt = copia(dados.nt).map(({ rv, ...n }) => n); // o cliente vê todas as notas que ele mesmo enviou
   if (dados.cxr) d.cxr = copia(dados.cxr); // o próprio pedido de cancelamento
+  if (dados.tf?.fs) d.tf.fs = copia(dados.tf.fs); // o próprio feedback, completo
   // aba Onboarding: o cliente recebe só a data da assinatura, e só durante os 30 primeiros dias
   if (diaDoContrato(d)) d.ob = { ass: d.ob.ass, ok: [] }; else delete d.ob;
   QUADROS.forEach(([k]) => {
@@ -166,6 +174,8 @@ function daEquipe(guardado, novo, admin, gestao = false) {
   QUADROS.forEach(([k]) => lista(quadro(d, k)?.cs).forEach(c => {
     if ('rl' in c) c.rl = lista(c.rl).filter(u => typeof u === 'string' && /^https?:\/\//i.test(u)).map(u => u.slice(0, 2000)).slice(0, 50);
   }));
+  // o feedback semanal do tráfego é do cliente
+  if (g.tf?.fs) (d.tf ||= {}).fs = g.tf.fs; else if (d.tf) delete d.tf.fs;
   // as notas que a pessoa não recebe continuam guardadas, no mesmo lugar
   const antigas = lista(g.nt), porId = new Map(antigas.map(n => [n.id, n]));
   const notas = lista(d.nt).filter(n => n && typeof n === 'object').map(({ adm, rv, ...n }) => {
@@ -327,6 +337,12 @@ function doCliente(guardado, novo, agora = new Date()) {
   else if (!d.cxr && cx.m && cx.sg) d.cxr = { d: brasilia(agora).split('-').reverse().slice(0, 2).join('/'), ...cx };
   const prazo = prazoDosLinks(d);
   if (n.bl && typeof n.bl === 'object' && !(prazo && agora > prazo)) d.bl = linksDoBriefing(n.bl);
+  // feedback do tráfego: só a semana atual (um dia de folga para fusos e a virada da semana)
+  const hoje = brasilia(agora);
+  new Set([-1, 0, 1].map(i => segunda(somaDias(hoje, i)))).forEach(k => {
+    const f = n.tf?.fs?.[k], r = Number(f?.r);
+    if ([1, 2, 3, 4].includes(r)) ((d.tf ||= {}).fs ||= {})[k] = { r, x: texto(f.x, 3000), d: quando(f.d) };
+  });
   ['bv0', 'bvok', 'tvis'].forEach(k => { if (n[k]) d[k] = 1; });
   return d;
 }
@@ -426,6 +442,7 @@ function anotarHistorico(antes, depois, quem, agora = new Date(), cliente = fals
     if (Object.keys({ ...pa, ...pb }).some(k => /pdf$|^rn\d+$/.test(k) && !igual(pa[k] || [], pb[k] || []))) geral('Alterou os PDFs do perfil');
     if (!igual(a0.tf?.sg || {}, depois.tf?.sg || {})) geral('Alterou a estratégia de tráfego');
     if (!igual(a0.tf?.sp || {}, depois.tf?.sp || {})) geral('Publicou ou recolheu a estratégia de tráfego');
+    if (!igual(a0.tf?.fs || {}, depois.tf?.fs || {})) geral('Enviou o feedback semanal do tráfego');
     if (!igual([a0.fb || [], a0.fp || []], [depois.fb || [], depois.fp || []])) geral('Atualizou o banco de fotos e arquivos');
     if (!cliente && !igual(a0.fpr, depois.fpr)) geral(depois.fpr ? 'Pediu fotos novas ao cliente' : 'Cancelou o pedido de fotos novas');
     // só no histórico da administradora: o geral (linhas) aparece para mais gente
