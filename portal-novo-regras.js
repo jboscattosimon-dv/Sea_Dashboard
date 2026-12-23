@@ -109,6 +109,14 @@ const NIVEL = { equipe: 0, admin: 1, gestao: 2 };
 const nivelDaNota = n => (notaReservada(n) ? NIVEL.admin : n?.rv !== 0 && notaComGravacao(n) ? NIVEL.gestao : NIVEL.equipe);
 const recebeNota = (n, admin, gestao) => admin || nivelDaNota(n) === NIVEL.equipe || (gestao && nivelDaNota(n) === NIVEL.gestao);
 
+// Resposta à nota (rs): só a administradora e a gestão escrevem, e só nas notas que recebem (Gabriela, 23/12).
+// Quem respondeu (q) é posto aqui e nunca vai para o cliente. rl = última resposta que o cliente abriu.
+function respostasDaNota(guardadas, novas, quem) {
+  const ja = new Map(lista(guardadas).map(x => [x.id, x])), vistos = new Set();
+  return lista(novas).filter(x => x && !vistos.has(x.id) && vistos.add(x.id))
+    .map(x => ja.get(x.id) || { id: novoId(x.id), x: texto(x.x).trim(), d: quando(x.d), q: quem }).filter(x => x.id && x.x).slice(0, 50);
+}
+
 // Histórico não vai para ninguém junto com o documento: a administradora consulta à parte.
 function paraEquipe(dados, admin, gestao = false) {
   if (!dados) return dados;
@@ -134,7 +142,7 @@ function diaDoContrato(d, hoje = brasilia(new Date())) {
 function paraCliente(dados) {
   if (!dados) return dados;
   const d = paraEquipe(dados, false);
-  if (Array.isArray(dados.nt)) d.nt = copia(dados.nt).map(({ rv, ...n }) => n); // o cliente vê todas as notas que ele mesmo enviou
+  if (Array.isArray(dados.nt)) d.nt = copia(dados.nt).map(({ rv, rs, ...n }) => ({ ...n, ...(lista(rs).length ? { rs: rs.map(({ q, ...x }) => x) } : {}) })); // o cliente vê todas as notas que ele mesmo enviou, sem o nome de quem respondeu
   if (dados.cxr) d.cxr = copia(dados.cxr); // o próprio pedido de cancelamento
   // aba Onboarding: o cliente recebe só a data da assinatura, e só durante os 30 primeiros dias
   if (diaDoContrato(d)) d.ob = { ass: d.ob.ass, ok: [] }; else delete d.ob;
@@ -152,7 +160,7 @@ function paraCliente(dados) {
 }
 
 // ---------- o que a equipe salva ----------
-function daEquipe(guardado, novo, admin, gestao = false) {
+function daEquipe(guardado, novo, admin, gestao = false, quem = '') {
   const d = copia(novo), g = guardado || {};
   [...INTERNO, ...(admin ? [] : FINANCEIRO)].forEach(k => { if (k in g) d[k] = g[k]; else delete d[k]; });
   QUADROS.forEach(([k]) => {
@@ -168,11 +176,12 @@ function daEquipe(guardado, novo, admin, gestao = false) {
   }));
   // as notas que a pessoa não recebe continuam guardadas, no mesmo lugar
   const antigas = lista(g.nt), porId = new Map(antigas.map(n => [n.id, n]));
-  const notas = lista(d.nt).filter(n => n && typeof n === 'object').map(({ adm, rv, ...n }) => {
+  const notas = lista(d.nt).filter(n => n && typeof n === 'object').map(({ adm, rv, rs, rl, ...n }) => {
     // a gestão decide só sobre as notas com gravação que ainda esperam por ela
     const g0 = porId.get(n.id), decide = admin || (gestao && g0 && nivelDaNota(g0) === NIVEL.gestao);
     const v = decide ? rv : g0?.rv;
-    return v === 1 || v === 0 ? { ...n, rv: v } : n;
+    const resp = (admin || gestao) && (!g0 || recebeNota(g0, admin, gestao)) ? respostasDaNota(g0?.rs, rs, quem) : lista(g0?.rs);
+    return { ...n, ...(v === 1 || v === 0 ? { rv: v } : {}), ...(resp.length ? { rs: resp } : {}), ...(g0?.rl ? { rl: g0.rl } : {}) };
   });
   if (admin) { if (Array.isArray(d.nt)) d.nt = notas; } else if (antigas.length || notas.length) {
     const mandou = new Map(notas.map(n => [n.id, n]));
@@ -298,6 +307,9 @@ function doCliente(guardado, novo, agora = new Date()) {
     const fila = [...ordem, ...porId.values()]; // cartões que ele não mandou continuam
     g.cs = lista(g.cs).map(c => (visivel(c) ? fila.shift() : c));
   });
+  // nas notas já enviadas, o cliente só marca que leu a resposta
+  const lidas = new Map(lista(n.nt).map(x => [x?.id, x?.rl]));
+  lista(d.nt).forEach(x => { const v = lidas.get(x.id); if (v > (x.rl || 0) && lista(x.rs).some(y => y.id === v)) x.rl = v; });
   const notas = new Set(lista(d.nt).map(x => x.id));
   d.nt = [...lista(d.nt), ...lista(n.nt).map(notaDoCliente).filter(x => x && !notas.has(x.id))];
   const chave = o => JSON.stringify([o.r, o.x, o.y || '', o.d]), ja = new Set(lista(d.op).map(chave));
@@ -420,6 +432,9 @@ function anotarHistorico(antes, depois, quem, agora = new Date(), cliente = fals
     const pa = a0.pr || {}, pb = depois.pr || {};
     if (lista(depois.nt).length > lista(a0.nt).length) linhas.push(nivelDaNota(lista(depois.nt).at(-1)) ? 'Enviou uma nota' : `Enviou uma nota: ${lista(depois.nt).at(-1).k || 'Nota'}`);
     if (lista(depois.nt).filter(n => n.ok).length > lista(a0.nt).filter(n => n.ok).length) geral('Marcou nota como vista');
+    const respostas = d => lista(d.nt).flatMap(n => lista(n.rs).map(x => x.id)), ra = respostas(a0), rb = respostas(depois);
+    if (rb.some(x => !ra.includes(x))) geral('Respondeu uma nota do cliente');
+    if (ra.some(x => !rb.includes(x))) geral('Excluiu a resposta de uma nota');
     if (lista(depois.op).length > lista(a0.op).length) linhas.push('Enviou uma avaliação');
     [['brief', 'o briefing'], ['plano', 'o plano de marketing'], ['eqan', 'as anotações da equipe'], ['rn', 'as pautas de reuniões'], ['refs', 'os perfis de referência']]
       .forEach(([k, nome]) => { if (!igual(vazio(pa[k]), vazio(pb[k]))) geral(`Alterou ${nome}`); });

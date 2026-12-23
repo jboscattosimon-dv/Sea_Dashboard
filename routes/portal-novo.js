@@ -221,7 +221,7 @@ equipe.put('/docs/:chave', async (req, res) => {
     const tela = a => a && { ...a, dados: P.paraEquipe(a.dados, admin, req.eu.gestao) };
     const atual = (await lerPortais([chave]))[chave];
     if ((atual?.versao || 0) !== (+versao || 0)) return conflito(tela(atual));
-    const novo = P.daEquipe(atual?.dados, dados, admin, req.eu.gestao), d0 = atual?.dados.rz?.d || [], pedido = JSON.stringify(novo.rz);
+    const novo = P.daEquipe(atual?.dados, dados, admin, req.eu.gestao, req.eu.quem), d0 = atual?.dados.rz?.d || [], pedido = JSON.stringify(novo.rz);
     // o cliente pode ter aprovado antes de a equipe marcar a entrega
     if ([0, 2].some(i => novo.rz?.d?.[i] && !d0[i])) P.avancarReestruturacao(novo, hojeISO());
     // com dados do cliente pendentes, nenhum conteúdo é marcado como postado
