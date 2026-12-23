@@ -8,6 +8,8 @@
 <link rel="icon" type="image/png" sizes="192x192" href="/icone-192.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="SEA">
+<script>/* Os BOMs antes do doctype jogam estas tags para o body, e o celular só procura o ícone no head. */
+document.head.append(...document.querySelectorAll('link[sizes="192x192"],link[rel="apple-touch-icon"],meta[name="apple-mobile-web-app-title"]'));</script>
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
