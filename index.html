@@ -1175,8 +1175,8 @@ tbody tr[onclick]:hover { background: #F7F4EE; }
       <h1>Bem-vindo à SEA</h1>
       <p class="ent-sub">Escolha como você quer entrar.</p>
       <div class="ent-portas">
-        <button type="button" onclick="entradaAbrir('cliente')"><b>Portal do cliente</b><span>Calendário de conteúdos, prazos, tráfego pago, SEA School, financeiro e perfil.</span><i>Sou cliente →</i></button>
-        <button type="button" onclick="entradaAbrir('equipe')"><b>Portal do colaborador</b><span>Dashboard, portal dos clientes, demandas, treinamentos e financeiro.</span><i>Sou da equipe SEA →</i></button>
+        <button type="button" onclick="entradaAbrir('cliente')"><b>Portal do cliente</b><span>Calendário de conteúdos, prazos, tráfego pago, SEA School!, financeiro e perfil.</span><i>Sou cliente →</i></button>
+        <button type="button" onclick="entradaAbrir('equipe')"><b>Portal do colaborador</b><span>Meu dia, portal dos clientes, demandas, treinamentos, financeiro e gestão.</span><i>Sou da equipe SEA →</i></button>
       </div>
     </section>
     <form id="entForm" class="ent-cartao" hidden onsubmit="entradaEnviar(event)">
@@ -3840,6 +3840,7 @@ function canView(page) {
   const u = JSON.parse(localStorage.getItem('sea_usuario') || '{}');
   if (!u) return false;
   if (u.papel === 'admin') return true;
+  if (page === 'funcionarios_financeiro') return false; // pagamentos da equipe: só administradoras (o servidor também confere)
   const p = (u.permissoes || {})[page];
   const def = !_PERM_OFF_DEFAULT.includes(page);
   if (!p) return def;
@@ -5913,6 +5914,8 @@ function updateDarkToggle() {
 //  INIT
 // ═══════════════════════════════════════
 (async () => {
+  // A equipe agora trabalha em /colaborador. Esta dashboard continua abrindo por links diretos (/?page=..., ?demanda=..., ?onboarding=...)
+  if (localStorage.getItem('sea_token') && !location.search) { location.replace('/colaborador'); return; }
   initDarkMode();
   const token = localStorage.getItem('sea_token');
   let logado = false;

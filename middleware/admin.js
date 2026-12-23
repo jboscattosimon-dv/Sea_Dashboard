@@ -6,6 +6,6 @@ module.exports = async (req, res, next) => {
   const { data, error } = await supabase
     .from('usuarios').select('papel').eq('id', req.usuario.id).maybeSingle();
   if (error) return res.status(500).json({ erro: 'Não foi possível conferir a sua permissão. Tente de novo.' });
-  if (data?.papel !== 'admin') return res.status(403).json({ erro: 'Só administradores podem alterar contas da equipe.' });
+  if (data?.papel !== 'admin') return res.status(403).json({ erro: 'Ação permitida só para administradores.' });
   next();
 };
