@@ -1326,7 +1326,7 @@ tbody tr[onclick]:hover { background: #F7F4EE; }
         </div>
         <div class="nav-sub-item" data-page="funcionarios" onclick="goTo('funcionarios')" id="navFuncionarios">
           <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
-          Funcionárias
+          Funcionários
         </div>
         <div class="nav-sub-item" data-page="crm_etapas" onclick="goTo('crm_etapas')" id="navCrmEtapas">
           <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/></svg>
@@ -1671,17 +1671,17 @@ tbody tr[onclick]:hover { background: #F7F4EE; }
     </div>
   </div>
 
-  <!-- ── FUNCIONÁRIAS ── -->
+  <!-- ── FUNCIONÁRIOS ── -->
   <div class="page" id="page-funcionarios">
     <div class="page-header">
       <div>
-        <div class="page-title">Funcionárias</div>
+        <div class="page-title">Funcionários</div>
         <div class="page-sub">Cadastro da equipe e financeiro de pagamentos</div>
       </div>
     </div>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Nome</th><th>Cargo</th><th>Usuária vinculada</th><th>Status</th><th style="width:260px"></th></tr></thead>
+        <thead><tr><th>Nome</th><th>Cargo</th><th>Usuário vinculado</th><th>Status</th><th style="width:260px"></th></tr></thead>
         <tbody id="funcionariosTable"></tbody>
       </table>
     </div>
@@ -2069,7 +2069,7 @@ tbody tr[onclick]:hover { background: #F7F4EE; }
   </div>
 </div>
 
-<!-- MODAL FINANCEIRO — FUNCIONÁRIA -->
+<!-- MODAL FINANCEIRO — FUNCIONÁRIO -->
 <div class="modal-overlay" id="modal-financeiro-func">
   <div class="modal" style="max-width:700px">
     <div class="modal-title" id="finfunc-modal-title">Financeiro</div>
@@ -2534,7 +2534,7 @@ function goTo(page, _semHistorico) {
   }
   const titles = {
     dashboard:'Dashboard', demands:'Demandas', internal:'Demandas Internas',
-    clients:'Clientes', statuses:'Status', formats:'Formatos', users:'Usuários', funcionarios:'Funcionárias', pagamentos:'Pagamentos', history:'Histórico',
+    clients:'Clientes', statuses:'Status', formats:'Formatos', users:'Usuários', funcionarios:'Funcionários', pagamentos:'Pagamentos', history:'Histórico',
     crm_leads:'Leads', crm_funil:'Funil de Vendas', crm_atividades:'Atividades', crm_relatorios:'Relatórios CRM',
     crm_etapas:'Etapas do Funil', sdr:'SDR', sdr_topicos:'Tópicos SDR', calendario:'Calendário Editorial',
     onboarding:'Onboarding', onboarding_modelos:'Modelos de Onboarding', portal:'Portal do Cliente', portal_colab:'Portal do Colaborador'
@@ -2626,7 +2626,7 @@ function buildHeaderActions(page) {
     statuses:       canEdit('statuses')        ? btnNew('Novo status',      'openStatusForm')    : '',
     formats:        canEdit('formats')         ? btnNew('Novo formato',     'openFormatForm')    : '',
     users:          canEdit('users')           ? btnNew('Novo usuário',     'openUserForm')      : '',
-    funcionarios:   canEdit('funcionarios')    ? btnNew('Nova funcionária', 'openFuncionarioForm') : '',
+    funcionarios:   canEdit('funcionarios')    ? btnNew('Novo funcionário', 'openFuncionarioForm') : '',
     crm_leads:      canEdit('crm_leads')       ? btnNew('Novo lead',        'openLeadForm')      : '',
     crm_atividades: canEdit('crm_atividades')  ? btnNew('Nova atividade',   'openAtividadeForm') : '',
     crm_etapas:     canEdit('crm_etapas')      ? btnNew('Nova etapa',       'openEtapaForm')     : '',
@@ -3751,7 +3751,7 @@ function openPermissoes(userId) {
         { key: 'statuses',   label: 'Status' },
         { key: 'formats',    label: 'Formatos' },
         { key: 'users',      label: 'Usuários' },
-        { key: 'funcionarios',            label: 'Funcionárias' },
+        { key: 'funcionarios',            label: 'Funcionários' },
         { key: 'funcionarios_financeiro', label: 'Financeiro', sub: true },
         { key: 'crm_etapas',  label: 'Etapas do Funil' },
         { key: 'sdr_topicos',         label: 'Tópicos SDR' },
@@ -7106,25 +7106,25 @@ async function excluirPagamento(pagamentoId) {
 }
 
 // ═══════════════════════════════════════
-//  FUNCIONÁRIAS
+//  FUNCIONÁRIOS
 // ═══════════════════════════════════════
 let funcionarios = [];
 
 async function renderFuncionarios() {
   const data = await API.get('/funcionarios');
-  if (data.erro) { toast('Erro ao carregar funcionárias: ' + data.erro); return; }
+  if (data.erro) { toast('Erro ao carregar funcionários: ' + data.erro); return; }
   funcionarios = data;
   const editFunc = canEdit('funcionarios');
   if (!funcionarios.length) {
-    document.getElementById('funcionariosTable').innerHTML = `<tr><td colspan="5" style="text-align:center;padding:40px;color:var(--muted)">Nenhuma funcionária cadastrada.</td></tr>`;
+    document.getElementById('funcionariosTable').innerHTML = `<tr><td colspan="5" style="text-align:center;padding:40px;color:var(--muted)">Nenhum funcionário cadastrado.</td></tr>`;
     return;
   }
   document.getElementById('funcionariosTable').innerHTML = funcionarios.map(f => `
     <tr>
       <td><strong>${f.nome}</strong></td>
       <td>${f.cargo || '-'}</td>
-      <td>${f.usuario ? f.usuario.nome : '<span style="color:var(--muted)">Sem usuária vinculada</span>'}</td>
-      <td><span style="padding:3px 10px;border-radius:100px;font-size:11px;font-weight:600;background:${f.status==='ativo'?'#D1FAE5':'#F3F4F6'};color:${f.status==='ativo'?'#065F46':'#6B7280'}">${f.status==='ativo'?'Ativa':'Inativa'}</span></td>
+      <td>${f.usuario ? f.usuario.nome : '<span style="color:var(--muted)">Sem usuário vinculado</span>'}</td>
+      <td><span style="padding:3px 10px;border-radius:100px;font-size:11px;font-weight:600;background:${f.status==='ativo'?'#D1FAE5':'#F3F4F6'};color:${f.status==='ativo'?'#065F46':'#6B7280'}">${f.status==='ativo'?'Ativo':'Inativo'}</span></td>
       <td><div class="row-actions">
         ${canView('funcionarios_financeiro') ? `<button class="btn btn-ghost btn-sm" onclick="abrirModalFinanceiroFunc('${f.id}')">Financeiro</button>` : ''}
         ${editFunc ? `<button class="btn btn-ghost btn-sm" onclick="openFuncionarioForm('${f.id}')">Editar</button>
@@ -7139,7 +7139,7 @@ async function openFuncionarioForm(editId) {
   const editing = editId ? funcionarios.find(f => f.id === editId) : null;
   const usuarioOpts = onbUsuarios
     .map(u => `<option value="${u.id}" ${editing?.usuario_id===u.id?'selected':''}>${u.nome}</option>`).join('');
-  document.getElementById('formTitle').textContent = editing ? 'Editar Funcionária' : 'Nova Funcionária';
+  document.getElementById('formTitle').textContent = editing ? 'Editar Funcionário' : 'Novo Funcionário';
   document.getElementById('formBody').innerHTML = `
     <div class="form-group">
       <label class="form-label">Nome</label>
@@ -7153,8 +7153,8 @@ async function openFuncionarioForm(editId) {
       <div class="form-group">
         <label class="form-label">Status</label>
         <select class="form-select" id="fFuncStatus">
-          <option value="ativo" ${(!editing || editing.status==='ativo')?'selected':''}>Ativa</option>
-          <option value="inativo" ${editing?.status==='inativo'?'selected':''}>Inativa</option>
+          <option value="ativo" ${(!editing || editing.status==='ativo')?'selected':''}>Ativo</option>
+          <option value="inativo" ${editing?.status==='inativo'?'selected':''}>Inativo</option>
         </select>
       </div>
     </div>
@@ -7169,9 +7169,9 @@ async function openFuncionarioForm(editId) {
       </div>
     </div>
     <div class="form-group">
-      <label class="form-label">Usuária vinculada <span style="font-weight:400;color:var(--muted)">(acesso ao sistema, opcional)</span></label>
+      <label class="form-label">Usuário vinculado <span style="font-weight:400;color:var(--muted)">(acesso ao sistema, opcional)</span></label>
       <select class="form-select" id="fFuncUsuario">
-        <option value="">Sem usuária vinculada</option>
+        <option value="">Sem usuário vinculado</option>
         ${usuarioOpts}
       </select>
     </div>
@@ -7189,7 +7189,7 @@ async function openFuncionarioForm(editId) {
 
 async function saveFuncionario(editId) {
   const nome = document.getElementById('fFuncNome').value.trim();
-  if (!nome) { toast('Informe o nome da funcionária.'); return; }
+  if (!nome) { toast('Informe o nome do funcionário.'); return; }
   const body = {
     nome,
     cargo: document.getElementById('fFuncCargo').value.trim() || null,
@@ -7202,27 +7202,27 @@ async function saveFuncionario(editId) {
   try {
     const res = editId ? await API.put('/funcionarios/' + editId, body) : await API.post('/funcionarios', body);
     if (res.erro) { toast('Erro ao salvar: ' + res.erro); return; }
-    logHistorico(editId ? 'atualizado' : 'criado', 'funcionaria', res.id, `Funcionária ${editId?'atualizada':'criada'}: ${nome}`);
+    logHistorico(editId ? 'atualizado' : 'criado', 'funcionaria', res.id, `Funcionário ${editId?'atualizado':'criado'}: ${nome}`);
     closeModal('formModal');
-    toast(editId ? 'Funcionária atualizada!' : 'Funcionária criada!');
+    toast(editId ? 'Funcionário atualizado!' : 'Funcionário criado!');
     renderFuncionarios();
   } catch(e) { toast('Erro inesperado: ' + e.message); }
 }
 
 async function deleteFuncionario(id) {
-  if (!confirm('Excluir esta funcionária? Os pagamentos registrados também serão apagados.')) return;
+  if (!confirm('Excluir este funcionário? Os pagamentos registrados também serão apagados.')) return;
   try {
     const f = funcionarios.find(x => x.id === id);
     const res = await API.del('/funcionarios/' + id);
     if (res.erro) { toast('Erro ao excluir: ' + res.erro); return; }
-    logHistorico('excluido', 'funcionaria', id, `Funcionária excluída: ${f?.nome || id}`);
-    toast('Funcionária excluída.');
+    logHistorico('excluido', 'funcionaria', id, `Funcionário excluído: ${f?.nome || id}`);
+    toast('Funcionário excluído.');
     renderFuncionarios();
   } catch(e) { toast('Erro inesperado: ' + e.message); }
 }
 
 // ═══════════════════════════════════════
-//  FINANCEIRO — FUNCIONÁRIA
+//  FINANCEIRO — FUNCIONÁRIO
 // ═══════════════════════════════════════
 let _finFuncId = null;
 let _finFuncData = null;
@@ -7513,7 +7513,7 @@ async function renderMeusPagamentos() {
       <div class="empty-state">
         <div class="empty-state-icon">💳</div>
         <h3>Nenhum cadastro vinculado</h3>
-        <p>Sua usuária ainda não está vinculada a um cadastro de funcionária. Fale com a administração.</p>
+        <p>Seu usuário ainda não está vinculado a um cadastro de funcionário. Fale com a administração.</p>
       </div>`;
     return;
   }
