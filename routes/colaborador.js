@@ -7,6 +7,8 @@ const express = require('express');
 const supabase = require('../supabase');
 const authMiddleware = require('../middleware/auth');
 const R = require('../colaborador-regras');
+const P = require('../portal-novo-regras');
+const PN = require('./portal-novo');
 
 const router = express.Router();
 router.use(authMiddleware);
@@ -62,12 +64,10 @@ async function registrar(req, tipo, entidade, entidadeId, descricao) {
 }
 
 async function clientesComDocs() {
-  const [clientes, docs] = await Promise.all([
-    ler(supabase.from('clientes').select('id, nome').order('nome')),
-    ler(supabase.from('portal_novo_docs').select('chave, dados'))
-  ]);
-  const m = new Map(docs.map(d => [d.chave, d.dados]));
-  return clientes.map(c => ({ id: c.id, nome: c.nome, doc: m.get(c.id) || null }));
+  const clientes = await ler(supabase.from('clientes').select('id, nome').order('nome'));
+  // só os documentos dos clientes: na mesma tabela ficam dados reservados da administradora
+  const docs = await PN.lerPortais(clientes.map(c => c.id));
+  return clientes.map(c => ({ id: c.id, nome: c.nome, doc: docs[c.id]?.dados || null }));
 }
 
 async function equipeAtiva() {
@@ -98,12 +98,69 @@ async function demandaDaReuniao(alvo) {
   if (error) throw error;
 }
 
+// Cliente novo: nos 30 dias após a assinatura do contrato, cada etapa vira uma demanda de quem tem a função.
+// Etapa vencida há mais de 2 dias quando a data é informada não é criada, para não encher a equipe de atrasos antigos.
+// Devolve o passo a passo de cada cliente novo para a tela.
+const chaveOnb = (cliente, n) => `onboarding:${cliente}:${n}`;
+async function onboardingDaEquipe(clientes, hoje) {
+  const novos = clientes.map(c => ({ ...c, dia: P.diaDoContrato(c.doc, hoje) })).filter(c => c.dia);
+  if (!novos.length) return [];
+  const [equipe, linhas] = await Promise.all([
+    equipeAtiva(),
+    ler(supabase.from('demandas_internas').select('id, auto_chave, status, prazo, responsavel_id, responsavel_nome').in('cliente_id', novos.map(c => c.id)).like('auto_chave', 'onboarding:%'))
+  ]);
+  const feitas = new Map(linhas.map(l => [l.auto_chave, l])), criar = [];
+  for (const c of novos) for (const e of R.ONBOARDING) {
+    const chave = chaveOnb(c.id, e.n), prazo = P.somaDias(c.doc.ob.ass, e.dia - 1), l = feitas.get(chave), pronta = e.rz != null && !!c.doc.rz?.d?.[e.rz];
+    if (l) {
+      // a data da assinatura foi corrigida, ou o mesmo trabalho já foi marcado na reestruturação de perfil
+      const muda = l.status === 'concluida' ? {} : { ...(l.prazo !== prazo ? { prazo } : {}), ...(pronta ? { status: 'concluida' } : {}) };
+      if (Object.keys(muda).length) { await ler(supabase.from('demandas_internas').update(muda).eq('id', l.id).select('id')); Object.assign(l, muda); }
+      continue;
+    }
+    const p = equipe.find(x => x.funcao === e.funcao);
+    if (!p || pronta || prazo < P.somaDias(hoje, -2)) continue;
+    criar.push({ id: 'di_' + Math.random().toString(36).slice(2, 12), auto_chave: chave, titulo: `Onboarding (${e.dia}º dia): ${e.titulo}`,
+      descricao: 'Cliente novo. Prazo contado da assinatura do contrato. O calendário editorial é entregue no 15º dia, se o cliente cumprir a parte dele.',
+      cliente_id: c.id, responsavel_id: p.id, responsavel_nome: p.nome, prazo, status: 'pendente', criado_por: p.id });
+  }
+  if (criar.length) await ler(supabase.from('demandas_internas').upsert(criar, { onConflict: 'auto_chave', ignoreDuplicates: true }).select('id'));
+  criar.forEach(l => feitas.set(l.auto_chave, l));
+  return novos.map(c => ({
+    id: c.id, nome: c.nome, dia: c.dia, ass: c.doc.ob.ass,
+    etapas: R.ONBOARDING.map(e => {
+      const l = feitas.get(chaveOnb(c.id, e.n)), p = l ? null : equipe.find(x => x.funcao === e.funcao);
+      return { dia: e.dia, data: P.somaDias(c.doc.ob.ass, e.dia - 1), titulo: e.titulo, funcao: e.funcao, quem: l?.responsavel_nome || p?.nome || '', resp: l?.responsavel_id || '',
+        status: l?.status || (e.rz != null && c.doc.rz?.d?.[e.rz] ? 'concluida' : '') };
+    })
+  }));
+}
+// O projeto e o visual do perfil também são etapas da reestruturação: com as duas abertas, aparece só a da reestruturação
+function semRepetir(demandas) {
+  const abertas = new Set(demandas.filter(d => d.status !== 'concluida').map(d => /^reestruturacao:(.+):[^:]+:([13])$/.exec(d.auto_chave || '')).filter(Boolean).map(m => `${m[1]}:${m[2] - 1}`));
+  return demandas.filter(d => {
+    const m = d.status !== 'concluida' && /^onboarding:(.+):(\d+)$/.exec(d.auto_chave || ''), rz = m && R.ONBOARDING[m[2] - 1]?.rz;
+    return !m || rz == null || !abertas.has(`${m[1]}:${rz}`);
+  });
+}
+
+// Reuniões mensais que os clientes marcaram no portal, e quem ainda não marcou a deste mês
+async function reunioesMensais(clientes, hoje) {
+  const h = (await PN.lerDocs([PN.AGENDA]))[PN.AGENDA]?.dados.h || [], nome = new Map(clientes.map(c => [c.id, c.nome]));
+  const marcadas = h.filter(x => nome.has(x.c));
+  const jaMarcou = new Set(marcadas.filter(x => x.d.slice(0, 7) === hoje.slice(0, 7)).map(x => x.c));
+  return {
+    marcadas: marcadas.filter(x => x.d >= hoje).map(x => ({ data: x.d, hora: x.h, cliente: nome.get(x.c), confirmada: !!x.ok, link: x.lk || '' })),
+    faltam: clientes.filter(c => !jaMarcou.has(c.id)).map(c => c.nome)
+  };
+}
+
 // ---------- tudo o que a pessoa precisa ao abrir ----------
 router.get('/', rota('Não foi possível carregar o portal', async (req, res) => {
   const { eu, alvo } = req, hoje = R.hojeISO();
   if (alvo.id === eu.id) await demandaDaReuniao(alvo);
-  const [clientes, demandas, lembretes, equipe] = await Promise.all([
-    clientesComDocs(),
+  const clientes = await clientesComDocs(), novos = await onboardingDaEquipe(clientes, hoje);
+  const [demandas, lembretes, equipe] = await Promise.all([
     ler(supabase.from('demandas_internas').select(DEM).eq('responsavel_id', alvo.id).order('prazo')),
     // lembretes são particulares: em "Ver como" não vão para a tela
     alvo.id === eu.id ? ler(supabase.from('colab_lembretes').select('id, texto, data, concluido').eq('usuario_id', eu.id).order('data')) : [],
@@ -111,14 +168,14 @@ router.get('/', rota('Não foi possível carregar o portal', async (req, res) =>
   ]);
   res.json({
     hoje, eu: { id: eu.id, nome: eu.nome, admin: eu.admin, gestao: eu.gestao }, alvo, prazo: R.prazoDaFuncao(alvo.funcao, hoje),
-    clientes: clientes.map(c => ({ id: c.id, nome: c.nome, ...R.resumoDoCliente(c.doc, hoje) })),
-    trabalho: R.trabalhoDaFuncao(alvo.funcao, clientes), demandas, lembretes, equipe
+    novos, clientes: clientes.map(c => ({ id: c.id, nome: c.nome, ...R.resumoDoCliente(c.doc, hoje) })),
+    trabalho: R.trabalhoDaFuncao(alvo.funcao, clientes), demandas: semRepetir(demandas), lembretes, equipe, reunioes: await reunioesMensais(clientes, hoje)
   });
 }));
 
 // ---------- demandas ----------
 router.get('/demandas', soGestao, rota('Não foi possível carregar as demandas', async (req, res) => {
-  res.json(await ler(supabase.from('demandas_internas').select(DEM).order('prazo')));
+  res.json(semRepetir(await ler(supabase.from('demandas_internas').select(DEM).order('prazo'))));
 }));
 
 router.post('/demandas', soGestao, rota('Não foi possível criar a demanda', async (req, res) => {
@@ -136,18 +193,37 @@ router.post('/demandas', soGestao, rota('Não foi possível criar a demanda', as
   res.status(201).json(d);
 }));
 
+// Demanda automática da reestruturação de perfil: concluir aqui marca a etapa no portal do cliente
+async function concluirReestruturacao(d, quem) {
+  const o = /^onboarding:(.+):(\d+)$/.exec(d.auto_chave || ''), rz = o && R.ONBOARDING[o[2] - 1]?.rz;
+  const m = rz != null ? [0, o[1], null, rz + 1] : /^reestruturacao:(.+):([^:]+):([135])$/.exec(d.auto_chave || '');
+  if (!m) return;
+  const hoje = R.hojeISO(), etapa = +m[3] - 1;
+  const r = await PN.alterarDoc(m[1], quem, (doc, existe) => {
+    if (!existe || !doc.rz?.d || (m[2] ? (doc.rz.brf || 'inicio') !== m[2] : etapa ? !doc.rz.d[etapa - 1] : !doc.rz.brf) || doc.rz.d[etapa]) return { igual: true };
+    doc.rz.d[etapa] = hoje;
+    P.avancarReestruturacao(doc, hoje);
+  }, PN.lerPortais);
+  if (r.versao) await PN.demandasDaReestruturacao(m[1], r.dados);
+}
+
 // Quem recebeu a demanda aceita e conclui
 router.patch('/demandas/:id', rota('Não foi possível atualizar a demanda', async (req, res) => {
   const { status } = req.body || {};
   if (!['aceita', 'concluida'].includes(status)) return res.status(400).json({ erro: 'Situação inválida' });
-  const [d] = await ler(supabase.from('demandas_internas').update({ status })
-    .eq('id', req.params.id).eq('responsavel_id', req.eu.id).select(DEM));
+  // as etapas do onboarding a gestão também pode concluir, porque não são excluídas
+  let q = supabase.from('demandas_internas').update({ status }).eq('id', req.params.id);
+  q = req.eu.gestao && status === 'concluida' ? q.or(`responsavel_id.eq.${req.eu.id},auto_chave.like.onboarding:*`) : q.eq('responsavel_id', req.eu.id);
+  const [d] = await ler(q.select(DEM));
   if (!d) return res.status(404).json({ erro: 'Demanda não encontrada' });
   await registrar(req, 'atualizado', 'demanda_interna', d.id, `${status === 'concluida' ? 'Concluiu' : 'Aceitou'} a demanda "${d.titulo || d.descricao}"`);
+  if (status === 'concluida') await concluirReestruturacao(d, req.eu.nome);
   res.json(d);
 }));
 
 router.delete('/demandas/:id', soGestao, rota('Não foi possível excluir a demanda', async (req, res) => {
+  const alvo = await ler(supabase.from('demandas_internas').select('auto_chave').eq('id', req.params.id).maybeSingle());
+  if (/^onboarding:/.test(alvo?.auto_chave || '')) return res.status(400).json({ erro: 'As etapas do onboarding são automáticas. Se já foi resolvida, marque como concluída.' });
   const [d] = await ler(supabase.from('demandas_internas').delete().eq('id', req.params.id).select(DEM));
   if (!d) return res.status(404).json({ erro: 'Demanda não encontrada' });
   await registrar(req, 'excluido', 'demanda_interna', d.id, `Excluiu a demanda "${d.titulo || d.descricao}" de ${d.responsavel_nome || 'alguém'}`);
