@@ -11,7 +11,7 @@ const isoDia = (ano, mes, dia) => {
   return `${a}-${String(m).padStart(2, '0')}-${String(Math.min(dia, ultimoDia(a, m))).padStart(2, '0')}`;
 };
 
-// ---------- função da pessoa, a partir do cargo no cadastro de funcionárias ----------
+// ---------- função da pessoa, a partir do cargo no cadastro de funcionários ----------
 // A ordem importa: "Gestora de tráfego" é tráfego, não gestão.
 const FUNCOES = [
   ['trafego', /tr[aá]fego|m[ií]dia paga/i],

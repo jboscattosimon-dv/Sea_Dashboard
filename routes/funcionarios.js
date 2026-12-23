@@ -97,7 +97,7 @@ router.delete('/:id', async (req, res) => {
   const { id } = req.params;
   const { error } = await supabase.from('funcionarios').delete().eq('id', id);
   if (error) return res.status(400).json({ erro: error.message });
-  res.json({ mensagem: 'Funcionária removida' });
+  res.json({ mensagem: 'Funcionário removido' });
 });
 
 // ============================================================
