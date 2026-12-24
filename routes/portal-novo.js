@@ -7,6 +7,7 @@
 // do 'reservado:', o cliente vê e altera apenas os próprios dados (dc).
 const express = require('express');
 const crypto = require('crypto');
+const cofre = require('../cofre');
 const supabase = require('../supabase');
 const authMiddleware = require('../middleware/auth');
 const adminAuth = require('../middleware/admin');
@@ -310,19 +311,7 @@ equipe.get('/historico-cartao/:cliente/:cartao', adminAuth, comCliente, async (r
 const reservado = express.Router({ mergeParams: true });
 equipe.use('/reservado/:cliente', adminAuth, comCliente, reservado);
 const chaveReservado = req => 'reservado:' + req.alvo.id;
-const chaveSenhas = () => (process.env.ACESSOS_CHAVE ? crypto.createHash('sha256').update(process.env.ACESSOS_CHAVE).digest() : null);
-function cifrar(x) {
-  const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', chaveSenhas(), iv);
-  const t = Buffer.concat([c.update(String(x), 'utf8'), c.final()]);
-  return [iv, c.getAuthTag(), t].map(b => b.toString('base64')).join('.');
-}
-function decifrar(x) {
-  const [iv, tag, t] = String(x).split('.').map(b => Buffer.from(b, 'base64'));
-  const d = crypto.createDecipheriv('aes-256-gcm', chaveSenhas(), iv);
-  d.setAuthTag(tag);
-  return Buffer.concat([d.update(t), d.final()]).toString('utf8');
-}
-const paraTela = (d, c) => ({ dc: c.dc, pend: c.pend, ct: d.ct || {}, pdf: d.pdf || [], ac: (d.ac || []).map(({ p, ...a }) => ({ ...a, tem: !!p })), senhas: !!chaveSenhas() });
+const paraTela = (d, c) => ({ dc: c.dc, pend: c.pend, ct: d.ct || {}, pdf: d.pdf || [], ac: (d.ac || []).map(({ p, ...a }) => ({ ...a, tem: !!p })), senhas: cofre.ligado() });
 const campos = x => Object.fromEntries(Object.entries(x && typeof x === 'object' ? x : {}).slice(0, 40).map(([k, v]) => [k.slice(0, 20), String(v ?? '').slice(0, 2000)]));
 
 reservado.get('/', async (req, res) => {
@@ -340,7 +329,7 @@ reservado.get('/print', async (req, res) => {
 
 reservado.put('/', async (req, res) => {
   const b = req.body || {}, ac = Array.isArray(b.ac) ? b.ac.slice(0, 100) : null;
-  if (ac?.some(a => a.p) && !chaveSenhas()) return res.status(400).json({ erro: 'Para guardar senhas falta configurar a chave ACESSOS_CHAVE no servidor. Os outros dados continuam funcionando.' });
+  if (ac?.some(a => a.p) && !cofre.ligado()) return res.status(400).json({ erro: 'Para guardar senhas falta configurar a chave ACESSOS_CHAVE no servidor. Os outros dados continuam funcionando.' });
   try {
     const mudou = new Set();
     const r = await alterarDoc(chaveReservado(req), req.eu.nome, d => {
@@ -353,7 +342,7 @@ reservado.put('/', async (req, res) => {
         const ja = new Map((d.ac || []).map(a => [a.id, a]));
         trocar('ac', ac.map(a => {
           const { id, s, l, o } = campos(a), v = ja.get(id);
-          return { id: id || crypto.randomBytes(6).toString('hex'), s: s || '', l: l || '', o: o || '', ...(a.p ? { p: cifrar(a.p) } : v?.p ? { p: v.p } : {}) };
+          return { id: id || crypto.randomBytes(6).toString('hex'), s: s || '', l: l || '', o: o || '', ...(a.p ? { p: cofre.cifrar(a.p) } : v?.p ? { p: v.p } : {}) };
         }), 'os acessos');
       }
       if (JSON.stringify(d) === antes) return { igual: true };
@@ -368,9 +357,9 @@ reservado.post('/senha/:id', async (req, res) => {
   try {
     const a = (await lerDocs([chaveReservado(req)]))[chaveReservado(req)]?.dados.ac?.find(x => x.id === req.params.id);
     if (!a?.p) return res.status(404).json({ erro: 'Nenhuma senha guardada' });
-    if (!chaveSenhas()) return res.status(400).json({ erro: 'Falta configurar a chave ACESSOS_CHAVE no servidor' });
+    if (!cofre.ligado()) return res.status(400).json({ erro: 'Falta configurar a chave ACESSOS_CHAVE no servidor' });
     let senha;
-    try { senha = decifrar(a.p); } catch { return res.status(400).json({ erro: 'Esta senha foi guardada com outra chave. Digite e salve de novo.' }); }
+    try { senha = cofre.decifrar(a.p); } catch { return res.status(400).json({ erro: 'Esta senha foi guardada com outra chave. Digite e salve de novo.' }); }
     await historico(req.alvo.id, req.alvo.nome, req.eu.nome, [`Viu a senha de ${a.s || 'um acesso'}`]);
     res.set('Cache-Control', 'no-store').json({ senha });
   } catch (e) { falha(res, e, 'Não foi possível mostrar a senha'); }

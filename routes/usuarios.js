@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 const supabase = require('../supabase');
 const authMiddleware = require('../middleware/auth');
 const adminMiddleware = require('../middleware/admin');
+const guardadas = require('../senhas-guardadas');
 const router = express.Router();
 
 router.use(authMiddleware);
@@ -41,12 +42,14 @@ router.put('/:id', adminMiddleware, async (req, res) => {
     .select('id, nome, email, papel, permissoes')
     .single();
   if (error) return res.status(400).json({ erro: error.message });
+  if (senha) await guardadas.guardar('usuario', data.id, senha, updates.senha_hash);
   res.json(data);
 });
 
 router.delete('/:id', adminMiddleware, async (req, res) => {
   const { error } = await supabase.from('usuarios').delete().eq('id', req.params.id);
   if (error) return res.status(400).json({ erro: error.message });
+  await guardadas.esquecer('usuario', req.params.id);
   res.json({ mensagem: 'Usuário excluído' });
 });
 
