@@ -3,6 +3,7 @@ const router = express.Router();
 const supabase = require('../supabase');
 const bcrypt = require('bcryptjs');
 const authMiddleware = require('../middleware/auth');
+const guardadas = require('../senhas-guardadas');
 
 router.use(authMiddleware);
 
@@ -51,6 +52,7 @@ router.put('/clientes/:id/portal', async (req, res) => {
     .single();
 
   if (error) return res.status(400).json({ erro: 'Erro ao atualizar acesso do portal' });
+  if (senha) await guardadas.guardar('cliente', data.id, senha, updates.senha_hash);
   res.json(data);
 });
 

@@ -1,6 +1,7 @@
 const express = require('express');
 const supabase = require('../supabase');
 const authMiddleware = require('../middleware/auth');
+const guardadas = require('../senhas-guardadas');
 const router = express.Router();
 
 router.use(authMiddleware);
@@ -30,6 +31,7 @@ router.put('/:id', async (req, res) => {
 router.delete('/:id', async (req, res) => {
   const { error } = await supabase.from('clientes').delete().eq('id', req.params.id);
   if (error) return res.status(400).json({ erro: error.message });
+  await guardadas.esquecer('cliente', req.params.id);
   res.json({ mensagem: 'Cliente removido' });
 });
 

@@ -6,6 +6,7 @@ const supabase = require('../supabase');
 const { enviarEmailRecuperacaoSenha } = require('../email');
 const authMiddleware = require('../middleware/auth');
 const adminMiddleware = require('../middleware/admin');
+const guardadas = require('../senhas-guardadas');
 const router = express.Router();
 
 // Login
@@ -44,6 +45,7 @@ router.post('/cadastro', authMiddleware, adminMiddleware, async (req, res) => {
     .single();
 
   if (error) return res.status(400).json({ erro: error.message });
+  await guardadas.guardar('usuario', data.id, senha, senha_hash);
   res.status(201).json({ mensagem: 'Usuário criado', id: data.id });
 });
 

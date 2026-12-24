@@ -5,11 +5,13 @@
 // pagamentos e histórico só para administradoras; lembretes e financeiro só da própria pessoa.
 const express = require('express');
 const jwt = require('jsonwebtoken');
+const bcrypt = require('bcryptjs');
 const supabase = require('../supabase');
 const authMiddleware = require('../middleware/auth');
 const R = require('../colaborador-regras');
 const P = require('../portal-novo-regras');
 const PN = require('./portal-novo');
+const guardadas = require('../senhas-guardadas');
 
 const router = express.Router();
 router.use(authMiddleware);
@@ -175,6 +177,54 @@ router.post('/entrar-como', soAdmin, rota('Não foi possível entrar neste acess
   const token = jwt.sign({ ...dados, por }, process.env.JWT_SECRET || 'segredo', { expiresIn: '1h' });
   await registrar(req, 'acesso', tipo === 'cliente' ? 'cliente' : 'usuario', id, `Entrou no acesso de ${dados.nome}`);
   res.set('Cache-Control', 'no-store').json({ token });
+}));
+
+// ---------- login e senha da equipe e dos clientes ----------
+// Só a administradora consulta e altera. Cada consulta de senha fica no Histórico.
+const TABELA = { usuario: 'usuarios', cliente: 'clientes' };
+const acesso = express.Router({ mergeParams: true });
+router.use('/acesso/:tipo/:id', soAdmin, async (req, res, next) => {
+  try {
+    const t = Object.hasOwn(TABELA, req.params.tipo) && TABELA[req.params.tipo];
+    req.conta = t && await ler(supabase.from(t).select(`id, nome, email, senha_hash${t === 'clientes' ? ', acesso_portal' : ''}`).eq('id', req.params.id).maybeSingle());
+    if (!req.conta) return res.status(404).json({ erro: 'Cadastro não encontrado' });
+    next();
+  } catch (e) {
+    if (e.code === '22P02') return res.status(404).json({ erro: 'Cadastro não encontrado' }); // id fora do formato
+    falha(res, e, 'Não foi possível carregar o cadastro');
+  }
+}, acesso);
+
+acesso.get('/', rota('Não foi possível carregar o acesso', async (req, res) => {
+  const { tipo } = req.params, c = req.conta, { estado } = await guardadas.consultar(tipo, c.id, c.senha_hash);
+  res.json({ nome: c.nome, email: c.email || '', estado, ...(tipo === 'cliente' ? { liberado: !!c.acesso_portal } : {}) });
+}));
+
+acesso.post('/ver', rota('Não foi possível mostrar a senha', async (req, res) => {
+  const { tipo } = req.params, c = req.conta, { senha } = await guardadas.consultar(tipo, c.id, c.senha_hash);
+  if (senha === undefined) return res.status(404).json({ erro: 'Esta senha não está guardada. Crie uma nova.' });
+  await registrar(req, 'acesso', tipo, c.id, `Viu a senha de entrada de ${c.nome}`);
+  res.set('Cache-Control', 'no-store').json({ senha });
+}));
+
+acesso.put('/', rota('Não foi possível salvar o acesso', async (req, res) => {
+  const { tipo } = req.params, c = req.conta, senha = String(req.body?.senha || ''), email = String(req.body?.email || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ erro: 'Informe um e-mail válido' });
+  if (senha && senha.length < 6) return res.status(400).json({ erro: 'A senha deve ter pelo menos 6 caracteres' });
+  const muda = {}, feito = [];
+  if (email !== String(c.email || '').toLowerCase()) { muda.email = email; feito.push('o e-mail'); }
+  if (senha) { muda.senha_hash = await bcrypt.hash(senha, 10); feito.push('a senha'); }
+  if (tipo === 'cliente' && typeof req.body.liberado === 'boolean' && req.body.liberado !== !!c.acesso_portal) {
+    muda.acesso_portal = req.body.liberado; feito.push(req.body.liberado ? 'o acesso (liberado)' : 'o acesso (bloqueado)');
+  }
+  if (feito.length) {
+    const { error } = await supabase.from(TABELA[tipo]).update(muda).eq('id', c.id);
+    if (error?.code === '23505') return res.status(409).json({ erro: 'Este e-mail já é usado em outro cadastro' });
+    if (error) throw error;
+    await registrar(req, 'atualizado', tipo, c.id, `Alterou ${feito.join(' e ')} de entrada de ${c.nome}`);
+  }
+  const guardada = senha ? await guardadas.guardar(tipo, c.id, senha, muda.senha_hash) : null;
+  res.json({ mudou: feito.length > 0, guardada });
 }));
 
 // ---------- tudo o que a pessoa precisa ao abrir ----------
