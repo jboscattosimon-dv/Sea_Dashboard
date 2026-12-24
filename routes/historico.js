@@ -1,11 +1,13 @@
 const express = require('express');
 const supabase = require('../supabase');
 const authMiddleware = require('../middleware/auth');
+const adminAuth = require('../middleware/admin');
 const router = express.Router();
 
 router.use(authMiddleware);
 
-router.get('/', async (req, res) => {
+// Só a administradora vê e limpa o Histórico (conferido no banco). Registrar continua aberto à equipe.
+router.get('/', adminAuth, async (req, res) => {
   const { data, error } = await supabase
     .from('historico')
     .select('*')
@@ -15,7 +17,7 @@ router.get('/', async (req, res) => {
   res.json(data);
 });
 
-router.delete('/', async (req, res) => {
+router.delete('/', adminAuth, async (req, res) => {
   const { error } = await supabase.from('historico').delete().neq('id', '');
   if (error) return res.status(400).json({ erro: error.message });
   res.json({ mensagem: 'Histórico limpo' });

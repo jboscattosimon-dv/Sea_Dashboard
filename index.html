@@ -3856,6 +3856,7 @@ function canView(page) {
   const u = JSON.parse(localStorage.getItem('sea_usuario') || '{}');
   if (!u) return false;
   if (u.papel === 'admin') return true;
+  if (page === 'history') return false; // Histórico: só administradoras (o servidor também confere)
   if (page === 'funcionarios_financeiro') return false; // pagamentos da equipe: só administradoras (o servidor também confere)
   const p = (u.permissoes || {})[page];
   const def = !_PERM_OFF_DEFAULT.includes(page);
