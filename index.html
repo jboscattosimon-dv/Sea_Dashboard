@@ -1998,7 +1998,7 @@ tbody tr[onclick]:hover { background: #F7F4EE; }
       <label class="form-label">E-mail de acesso</label>
       <input class="form-input" type="email" id="portalEmail" placeholder="email@cliente.com" />
     </div>
-    <div style="margin-bottom:14px">
+    <div id="portalSenhaCampo" style="margin-bottom:14px">
       <label class="form-label">Senha <span style="font-weight:400;text-transform:none;letter-spacing:0">(deixe em branco para não alterar)</span></label>
       <input class="form-input" type="password" id="portalSenha" placeholder="Nova senha (mín. 6 caracteres)" />
     </div>
@@ -3339,6 +3339,7 @@ async function openPortalModal(clienteId, clienteNome) {
   document.getElementById('portalModalTitle').textContent = '🔐 Portal — ' + clienteNome;
   document.getElementById('portalEmail').value = '';
   document.getElementById('portalSenha').value = '';
+  document.getElementById('portalSenhaCampo').style.display = JSON.parse(localStorage.getItem('sea_usuario') || '{}').papel === 'admin' ? '' : 'none'; // só a administradora define a senha do cliente
   document.getElementById('portalAcesso').checked = false;
   document.getElementById('portalUltimoAcesso').textContent = '';
   document.getElementById('novaPastaAdminNome').value = '';

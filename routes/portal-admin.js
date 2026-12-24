@@ -3,6 +3,7 @@ const router = express.Router();
 const supabase = require('../supabase');
 const bcrypt = require('bcryptjs');
 const authMiddleware = require('../middleware/auth');
+const adminMiddleware = require('../middleware/admin');
 const guardadas = require('../senhas-guardadas');
 
 router.use(authMiddleware);
@@ -28,7 +29,10 @@ router.get('/clientes/:id/portal', async (req, res) => {
   res.json(data);
 });
 
-router.put('/clientes/:id/portal', async (req, res) => {
+// A senha do cliente só a administradora define; o e-mail e a liberação continuam com a equipe.
+const senhaSoAdmin = (req, res, next) => (req.body?.senha ? adminMiddleware(req, res, next) : next());
+
+router.put('/clientes/:id/portal', senhaSoAdmin, async (req, res) => {
   const { id } = req.params;
   const { email, senha, acesso_portal } = req.body;
 
