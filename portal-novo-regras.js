@@ -109,11 +109,11 @@ const NIVEL = { equipe: 0, admin: 1, gestao: 2 };
 const nivelDaNota = n => (notaReservada(n) ? NIVEL.admin : n?.rv !== 0 && notaComGravacao(n) ? NIVEL.gestao : NIVEL.equipe);
 const recebeNota = (n, admin, gestao) => admin || nivelDaNota(n) === NIVEL.equipe || (gestao && nivelDaNota(n) === NIVEL.gestao);
 
-// Feedback semanal do tráfego (tf.fs), guardado pela segunda-feira da semana: { r: 1 a 4, x, d }.
-// Texto sobre contrato, pagamento ou verba segue a regra das notas: a equipe só recebe a avaliação.
+// Feedback semanal do tráfego (tf.fs), guardado pela segunda-feira da semana: { x, d }.
+// Texto sobre contrato, pagamento ou verba segue a regra das notas: a equipe só sabe que ele respondeu.
 const segunda = iso => somaDias(iso, -((new Date(iso + 'T12:00:00Z').getUTCDay() + 6) % 7));
 const feedbackReservado = f => NOTA_SEMPRE.test(f.x || '') || /\bverbas?\b|investimento/i.test(f.x || '');
-const feedbackParaEquipe = fs => Object.fromEntries(Object.entries(fs).map(([k, f]) => [k, feedbackReservado(f) ? { r: f.r, d: f.d, adm: 1 } : f]));
+const feedbackParaEquipe = fs => Object.fromEntries(Object.entries(fs).map(([k, f]) => [k, feedbackReservado(f) ? { d: f.d, adm: 1 } : f]));
 
 // Histórico não vai para ninguém junto com o documento: a administradora consulta à parte.
 function paraEquipe(dados, admin, gestao = false) {
@@ -340,8 +340,8 @@ function doCliente(guardado, novo, agora = new Date()) {
   // feedback do tráfego: só a semana atual (um dia de folga para fusos e a virada da semana)
   const hoje = brasilia(agora);
   new Set([-1, 0, 1].map(i => segunda(somaDias(hoje, i)))).forEach(k => {
-    const f = n.tf?.fs?.[k], r = Number(f?.r);
-    if ([1, 2, 3, 4].includes(r)) ((d.tf ||= {}).fs ||= {})[k] = { r, x: texto(f.x, 3000), d: quando(f.d) };
+    const f = n.tf?.fs?.[k], x = texto(f?.x, 3000).trim();
+    if (x) ((d.tf ||= {}).fs ||= {})[k] = { x, d: quando(f.d) };
   });
   ['bv0', 'bvok', 'tvis'].forEach(k => { if (n[k]) d[k] = 1; });
   return d;
