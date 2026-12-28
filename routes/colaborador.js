@@ -89,7 +89,7 @@ const DEM = 'id, titulo, descricao, cliente_id, responsavel_id, responsavel_nome
 
 // Todo mês, na última semana, a gestora de equipe recebe a demanda de contatar quem não agendou a reunião
 async function demandaDaReuniao(alvo) {
-  if (alvo.funcao !== 'gestora') return;
+  if (!R.DEMANDAS_AUTOMATICAS || alvo.funcao !== 'gestora') return;
   const hoje = R.hojeISO(), [a, m] = hoje.split('-').map(Number), prazo = R.isoDia(a, m, R.ultimoDia(a, m) - 6);
   if (hoje < R.isoDia(a, m, R.ultimoDia(a, m) - 13)) return; // aparece uma semana antes do prazo
   const { error } = await supabase.from('demandas_internas').upsert([{
@@ -127,6 +127,7 @@ async function onboardingDaEquipe(clientes, hoje) {
       descricao: 'Cliente novo. Prazo contado da assinatura do contrato. O calendário editorial é entregue no 15º dia, se o cliente cumprir a parte dele.',
       cliente_id: c.id, responsavel_id: p.id, responsavel_nome: p.nome, prazo, status: 'pendente', criado_por: p.id });
   }
+  if (!R.DEMANDAS_AUTOMATICAS) criar.length = 0;
   if (criar.length) await ler(supabase.from('demandas_internas').upsert(criar, { onConflict: 'auto_chave', ignoreDuplicates: true }).select('id'));
   criar.forEach(l => feitas.set(l.auto_chave, l));
   return novos.map(c => ({
@@ -240,7 +241,7 @@ router.get('/', rota('Não foi possível carregar o portal', async (req, res) =>
   ]);
   res.json({
     hoje, eu: { id: eu.id, nome: eu.nome, admin: eu.admin, gestao: eu.gestao }, por: req.usuario.por?.nome || '', alvo, prazo: R.prazoDaFuncao(alvo.funcao, hoje),
-    novos, clientes: clientes.map(c => ({ id: c.id, nome: c.nome, ...R.resumoDoCliente(c.doc, hoje) })),
+    novos, automaticas: R.DEMANDAS_AUTOMATICAS, clientes: clientes.map(c => ({ id: c.id, nome: c.nome, ...R.resumoDoCliente(c.doc, hoje) })),
     trabalho: R.trabalhoDaFuncao(alvo.funcao, clientes), demandas: semRepetir(demandas), lembretes, equipe, reunioes: await reunioesMensais(clientes, hoje)
   });
 }));

@@ -130,6 +130,11 @@ function itensDoPainel(doc, hoje) {
   });
 }
 
+// Demandas que o sistema cria sozinho: reunião mensal, primeiro mês de cliente novo e reestruturação de perfil.
+// Desligadas a pedido da Gabriela em 28/12/2026: por enquanto só entram demandas criadas por pessoas.
+// Para voltar, basta trocar para true.
+const DEMANDAS_AUTOMATICAS = false;
+
 // ---------- cliente novo: etapas da equipe no primeiro mês (Gabriela, 22/12) ----------
 // [dia contado da assinatura do contrato, função, o que fazer, etapa da reestruturação de perfil (rz.d) que é o mesmo trabalho]
 const ONBOARDING = [
@@ -152,4 +157,4 @@ const ONBOARDING = [
   [30, 'gestora', 'Primeira postagem no ar']
 ].map(([dia, funcao, titulo, rz], i) => ({ n: i + 1, dia, funcao, titulo, rz }));
 
-module.exports = { ONBOARDING, hojeISO, isoDia, ultimoDia, funcaoDe, prazoDaFuncao, resumoDoCliente, trabalhoDaFuncao, itensDoPainel };
+module.exports = { DEMANDAS_AUTOMATICAS, ONBOARDING, hojeISO, isoDia, ultimoDia, funcaoDe, prazoDaFuncao, resumoDoCliente, trabalhoDaFuncao, itensDoPainel };

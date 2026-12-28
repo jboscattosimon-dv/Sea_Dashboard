@@ -12,7 +12,7 @@ const supabase = require('../supabase');
 const authMiddleware = require('../middleware/auth');
 const adminAuth = require('../middleware/admin');
 const portalAuth = require('../middleware/portal-auth');
-const { hojeISO, funcaoDe } = require('../colaborador-regras');
+const { hojeISO, funcaoDe, DEMANDAS_AUTOMATICAS } = require('../colaborador-regras');
 const P = require('../portal-novo-regras');
 
 const BUCKET = 'Portal';
@@ -91,7 +91,7 @@ async function demandasDaReestruturacao(clienteId, dados) {
       const { error } = await supabase.from('demandas_internas').update({ status: 'concluida' }).in('auto_chave', feitas).neq('status', 'concluida');
       if (error) throw error;
     }
-    if (!abertas.length) return;
+    if (!DEMANDAS_AUTOMATICAS || !abertas.length) return;
     const time = await equipePorFuncao();
     const novas = abertas.filter(x => time[x.funcao]?.length).map(x => {
       const p = time[x.funcao][0];
