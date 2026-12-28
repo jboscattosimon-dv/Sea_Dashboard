@@ -2,6 +2,7 @@
 // Cada cliente tem um documento JSON em portal_novo_docs (ver scripts/portal-novo-migration.sql).
 // A equipe (login da dashboard) vê e edita todos; o cliente (login do portal) só o próprio,
 // sem rascunhos nem anotações internas. As regras de quem vê e altera o quê estão em portal-novo-regras.js.
+// O que o cliente deve e quando respondeu é registrado à parte, em portal_pendencias (portal-pendencias.js).
 // Outros documentos na mesma tabela: '_agenda' (horários das reuniões mensais),
 // 'reservado:<cliente>' (dados, contrato e acessos) e 'contrato:<cliente>:<id>' (PDF), só da administradora;
 // do 'reservado:', o cliente vê e altera apenas os próprios dados (dc).
@@ -14,6 +15,7 @@ const adminAuth = require('../middleware/admin');
 const portalAuth = require('../middleware/portal-auth');
 const { hojeISO, funcaoDe, DEMANDAS_AUTOMATICAS } = require('../colaborador-regras');
 const P = require('../portal-novo-regras');
+const pendenciasDoCliente = require('../portal-pendencias');
 
 const BUCKET = 'Portal';
 const PRIVADO = 'portal-privado'; // banco de fotos e arquivos do cliente (scripts/portal-arquivos-privados.sql)
@@ -235,6 +237,7 @@ equipe.put('/docs/:chave', async (req, res) => {
     const r = await salvarDoc(chave, novo, +versao || 0, req.eu.quem);
     if (r.conflito) return conflito(tela(r.atual && { ...r.atual, dados: P.migrar(r.atual.dados) }));
     await historico(c.id, c.nome, req.eu.quem, linhas);
+    await pendenciasDoCliente.registrar(c, novo, { nome: req.eu.quem, cliente: false });
     if (JSON.stringify(novo.rz) !== JSON.stringify(atual?.dados.rz)) await demandasDaReestruturacao(c.id, novo);
     res.json({ versao: r.versao, ...(JSON.stringify(novo.rz) !== pedido ? { rz: novo.rz } : {}), ...barrado });
   } catch (e) { falha(res, e, 'Erro ao salvar'); }
@@ -296,6 +299,10 @@ equipe.get('/arquivos/:cliente', comCliente, async (req, res) => {
   try { res.json({ urls: await urlsPrivadas(req.alvo.id) }); }
   catch (e) { falha(res, e, 'Não foi possível abrir os arquivos'); }
 });
+
+// ---------- só a gestão: histórico de pendências do cliente ----------
+equipe.use('/pendencias/:cliente', (req, res, next) => (req.eu.gestao ? next() : res.status(403).json({ erro: 'Acesso restrito à gestão' })), comCliente,
+  pendenciasDoCliente.rotas(async id => (await lerPortais([id]))[id]?.dados || null, historico, falha));
 
 // ---------- só a administradora ----------
 equipe.get('/historico-cartao/:cliente/:cartao', adminAuth, comCliente, async (req, res) => {
@@ -404,6 +411,7 @@ cliente.get('/', async (req, res) => {
   try {
     const c = await clienteDe(req.cliente.cliente_id);
     if (!c) return res.status(404).json({ erro: 'Cliente não encontrado' });
+    if (!req.cliente.por) await pendenciasDoCliente.anotarAcesso(c.id);
     const [docs, gerais, cad] = await Promise.all([lerPortais([c.id]), lerDocs([GLOBAL, AGENDA]), cadastros(c.id)]);
     res.json({
       global: { dados: gerais[GLOBAL]?.dados || {}, versao: 0 },
@@ -429,6 +437,7 @@ cliente.put('/', async (req, res) => {
     const r = await salvarDoc(id, novo, atual.versao, 'cliente: ' + c.nome);
     if (r.conflito) return conflito(r.atual);
     await historico(c.id, c.nome, quem, linhas);
+    await pendenciasDoCliente.registrar(c, novo, { nome: quem, cliente: true });
     if (JSON.stringify(novo.rz) !== JSON.stringify(atual.dados.rz)) await demandasDaReestruturacao(c.id, novo);
     res.json({ versao: r.versao, ...(novo.rz ? { rz: novo.rz } : {}) });
   } catch (e) { falha(res, e, 'Erro ao salvar'); }
