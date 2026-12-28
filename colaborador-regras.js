@@ -157,4 +157,4 @@ const ONBOARDING = [
   [30, 'gestora', 'Primeira postagem no ar']
 ].map(([dia, funcao, titulo, rz], i) => ({ n: i + 1, dia, funcao, titulo, rz }));
 
-module.exports = { DEMANDAS_AUTOMATICAS, ONBOARDING, hojeISO, isoDia, ultimoDia, funcaoDe, prazoDaFuncao, resumoDoCliente, trabalhoDaFuncao, itensDoPainel };
+module.exports = { DEMANDAS_AUTOMATICAS, ONBOARDING, hojeISO, isoDia, ultimoDia, etapaDoCliente, funcaoDe, prazoDaFuncao, resumoDoCliente, trabalhoDaFuncao, itensDoPainel };

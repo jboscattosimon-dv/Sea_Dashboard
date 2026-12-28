@@ -486,4 +486,4 @@ function horarioValido(d, h, hoje) {
 const agendaDoCliente = (h, id, hoje) => lista(h).filter(x => x.c === id || (!x.c && x.d >= hoje));
 
 module.exports = { diaDoContrato, cadastro, camposDoCadastro, pendencias, printValido, travaDesde, barrarPostagem, FORMATO, ETAPAS, LISTAS, migrar, paraEquipe, paraCliente, daEquipe, doCliente, anotarHistorico, notaReservada, nivelDaNota, avancarReestruturacao, demandasDaReestruturacao,
-  horarioValido, agendaDoCliente, somaDias, somaUteis };
+  horarioValido, agendaDoCliente, somaDias, somaUteis, prazoDosLinks };
